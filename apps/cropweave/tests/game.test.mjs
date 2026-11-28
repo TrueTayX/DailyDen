@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {compile,score,thresholds,rating,legal,validLayout,contributions,VOID,ROCK,WATER,EMPTY} from '../public/engine.mjs'
-import {puzzleForDay,shareText,summarized} from '../public/daily.mjs'
+import {puzzleForDay,sharePayload,shareText,summarized} from '../public/daily.mjs'
 import {getPuzzleDate,gameStorage} from '../../../packages/game/daily.mjs'
 import {anneal,beam,prove,rng} from '../scripts/solver.mjs'
 import {audit,candidate,ruleMatters,validateSequence} from '../scripts/calendar.mjs'
@@ -100,8 +100,15 @@ test('strict star thresholds and spoiler-free sharing',()=>{
   }
   const p={day:12,stars:[37,49,58],bestKnown:{score:61,layout:['SECRET-LAYOUT']},board:'SECRET-PLACEMENTS'}
   const result=rating(p,54)
-  const share=shareText(p,{...result,moves:'SECRET-MOVES'},'Dry Season')
-  assert.equal(share,'CropWeave #12 ★★☆ · 54 coins (89% of best)\nDry Season\nhttps://dailyden.games/cropweave/?ref=share')
+  const data={...result,moves:'SECRET-MOVES'}
+  const share=shareText(p,data,'Dry Season')
+  const native=sharePayload(p,data,'Dry Season')
+  assert.deepEqual(native,{
+    title:'CropWeave',
+    text:'I scored 54 coins on CropWeave #12. Can you beat my score?\n★★☆ · 89% of best · Dry Season',
+    url:'https://dailyden.games/cropweave/?ref=share'
+  })
+  assert.equal(share,'I scored 54 coins on CropWeave #12. Can you beat my score?\n★★☆ · 89% of best · Dry Season\nhttps://dailyden.games/cropweave/?ref=share')
   assert.doesNotMatch(share,/SECRET|layout|board|placement|moves/i)
   assert.equal(rating(p,62).golden,true)
 })

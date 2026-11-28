@@ -4,7 +4,7 @@ const buttons = {
   return: 'Back to daily result', 'tour-again': 'Show the tour', contrast: 'High contrast',
   motion: 'Reduce motion', 'preview-enabled': 'Hold-to-preview', 'reset-tips': 'Show tips again',
   'stats-button': 'View stats', 'tour-back': 'Tour back', 'tour-next': 'Tour next / play',
-  share: 'Copy result', practice: 'Practice this puzzle', reveal: 'See the best-known farm',
+  share: 'Share result', practice: 'Practice this puzzle', reveal: 'See the best-known farm',
   'show-solution': 'Reveal layout', feedback: 'Send beta feedback', 'achievements-button': 'View achievements',
   home: 'Daily Den', switchlight: 'Play WireWise', sponsor: 'Sponsor', contact: 'Contact',
   privacy: 'Privacy', 'close-help': 'Close how to play', 'close-settings': 'Close settings',
