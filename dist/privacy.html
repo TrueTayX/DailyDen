@@ -15,17 +15,15 @@
     <h1>Daily Den privacy</h1>
 
     <h2>Saved games</h2>
-    <p>Unruled, WireWise, and CropWeave save your progress, statistics, and settings in your browser. WireWise and CropWeave also keep recent playtest events locally. Clearing Daily Den’s site data clears those records.</p>
+    <p>Unruled, WireWise, and CropWeave save your progress, results, and settings in your browser. CropWeave uses saved daily results to calculate achievements. WireWise and CropWeave also keep a limited history of playtest events in your browser. Clearing site data removes these local records and resets the browser IDs described below. Analytics already sent to Daily Den remain in its database.</p>
 
     <h2>Homepage analytics</h2>
-    <p>When enabled, Daily Den counts homepage visits, game tile clicks, and Sponsor, Contact, and Privacy clicks. A random ID stored in your browser is converted into a different identifier each Pacific calendar day to count repeat visits on that day. Daily Den records the referring website’s hostname or a recognized game name. It does not record full referrer URLs, IP addresses, email addresses, or game answers in the analytics database. Global Privacy Control and Do Not Track disable homepage analytics.</p>
+    <p>Daily Den counts homepage visits, game tile clicks, and Sponsor, Contact, and Privacy clicks. The site stores a random ID in your browser and sends it with those events. In the analytics database, the ID is converted to a different value each Pacific calendar day so repeat visits from the same browser can be counted once for that day. Daily Den records the referring website’s hostname or a recognized game name.</p>
 
-    <h2>Site hosting and gameplay analytics</h2>
-    <p>Cloudflare may process request information, such as IP addresses, to serve and protect the site. Daily Den’s gameplay analytics are off by default.</p>
-    <p>When enabled, Unruled uses a randomly generated browser ID to record gameplay events such as visits, puzzle starts and completions, attempts, hint use, reveals, and sharing. Gameplay analytics do not store your name, email address, submitted answers, or full referrer URL. Global Privacy Control and Do Not Track disable gameplay analytics.</p>
-    <p>When enabled, CropWeave sends batches of limited events, including puzzle starts, completion scores and timing, tip use and sharing. It does not send tile placements or player identifiers. Global Privacy Control and Do Not Track disable these events.</p>
+    <h2>CropWeave analytics</h2>
+    <p>CropWeave counts visits, puzzle starts and finishes, scores and stars, completed puzzles reopened, practice and reveal actions, achievements, and selected button and share actions. Links shared from CropWeave carry a tag so Daily Den can count visits from shared links. CropWeave sends a separate random browser ID with these events. Daily Den stores a hash of that ID in its analytics database to count returning browsers.</p>
 
-    <p>CropWeave’s activity dashboard counts visits, first tile placements, completed daily farms, scores, achievements, and selected button and share actions. It stores a hash of a random browser ID to count returning players. The dashboard does not record tile placements, full URLs, IP addresses, names, or email addresses. Global Privacy Control and Do Not Track disable this collection.</p>
+    <p>The homepage and CropWeave analytics database does not store IP addresses, names, email addresses, full referrer URLs, farm layouts, or puzzle answers. Global Privacy Control and Do Not Track disable this collection. Cloudflare may process request information, such as IP addresses, to serve and protect the site.</p>
 
     <h2>Feedback</h2>
     <p>If you email us, we receive your email address and the details you choose to share. We use that information to review and respond to your message.</p>
