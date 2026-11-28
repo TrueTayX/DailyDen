@@ -37,8 +37,7 @@ main{max-width:1040px;margin:auto;padding:19px 20px;min-height:min(640px,75dvh)}
 .cell.legal-edge{border:2px dashed var(--forest)}
 .cell.ineligible{background:#dbd4ba}
 .cell img{width:74%;height:74%;image-rendering:pixelated;object-fit:contain;pointer-events:none}
-.cell .tile-value,.cell .fixed-mark{position:absolute;right:1px;bottom:1px;font:750 .69rem/1 system-ui;background:var(--forest);color:white;border-radius:3px;padding:3px;pointer-events:none}
-.cell .fixed-mark{right:auto;left:1px;bottom:auto;top:1px}
+.cell .tile-value{position:absolute;right:1px;bottom:1px;font:750 .69rem/1 system-ui;background:var(--forest);color:white;border-radius:3px;padding:3px;pointer-events:none}
 .delta,.prediction{position:absolute;z-index:3;background:var(--forest);color:white;padding:3px 5px;border-radius:5px;font-size:.79rem;white-space:nowrap;pointer-events:none;top:0}
 .delta{animation:rise .8s forwards}
 .prediction{top:auto;bottom:90%}
@@ -179,8 +178,16 @@ h2 {font:700 clamp(1.15rem,2vw,1.45rem)/1.1 Georgia,serif;letter-spacing:-.025em
 .cell.legal-edge {border:2px dashed var(--forest)}
 .cell img {width:91%;height:91%;image-rendering:auto;filter:drop-shadow(0 1px 1px #433b2e38)}
 .cell img,.tile img {user-select:none}
-.cell .tile-value,.cell .fixed-mark {padding:2px 4px;background:#294c35;color:#fffbea;border:1px solid #f2edca;border-radius:10px}
+.cell .tile-value {padding:2px 4px;background:#294c35;color:#fffbea;border:1px solid #f2edca;border-radius:10px}
 .cell.fixed {border:2px dashed #735a35}
+.cell .fixed-mark {
+  position:absolute;top:1px;left:1px;width:18px;height:18px;
+  background:#294c35;color:#fffbea;border:1px solid #f2edca;border-radius:50%;
+  pointer-events:none;
+}
+.fixed-mark::before,.fixed-mark::after {content:"";position:absolute;border:1px solid currentColor}
+.fixed-mark::before {inset:2px 5px 7px;border-radius:4px 4px 0 0}
+.fixed-mark::after {inset:7px 3px 2px;border-radius:2px;background:#294c35}
 .cell.inspected,.cell.highlight {box-shadow:inset 0 0 0 3px var(--accent)}
 .tray-header {margin:14px 0 5px}
 .tray-header h2 {font-size:1.15rem;color:var(--text)}
