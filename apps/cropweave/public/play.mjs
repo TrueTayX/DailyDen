@@ -1,7 +1,7 @@
 import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
 import { BETA,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
-import { puzzleForDay,shareText,starText,summarized } from './daily.mjs'
+import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
 import { cropAnalytics } from './analytics.mjs'
 import { achievementProgress } from './achievements.mjs'
 import { telemetry } from './telemetry.mjs'
@@ -470,17 +470,46 @@ $('finish').addEventListener('click',()=>{
 })
 $('results').addEventListener('click',()=>outcome())
 $('share').addEventListener('click',async()=>{
+  if (!official?.result) return
+  const button=$('share')
+  const status=$('copied')
+  const fallback=$('share-fallback')
+  const rule=plot.config.cards[puzzle.ruleCard].name
+  const payload=sharePayload(puzzle,official.result,rule)
+  button.disabled=true
+  status.textContent=''
+  fallback.hidden=true
   if (!review) events.event('share_clicked')
-  const text=shareText(puzzle,official.result,plot.config.cards[puzzle.ruleCard].name)
   track('share_attempt')
-  if (await copyText(text)) {
-    track('share_success')
-    $('copied').textContent='Spoiler-free result copied.'
-  } else {
+  try {
+    try {
+      if (typeof navigator.share==='function' && (typeof navigator.canShare!=='function'||navigator.canShare(payload))) {
+        await navigator.share(payload)
+        track('share_success')
+        status.textContent='Result shared.'
+        return
+      }
+    } catch (error) {
+      if (error?.name==='AbortError') {
+        status.textContent='Sharing canceled.'
+        return
+      }
+    }
+
+    const text=shareText(puzzle,official.result,rule)
+    if (await copyText(text)) {
+      track('share_success')
+      status.textContent='Spoiler-free result copied.'
+      return
+    }
     track('share_failure')
-    $('share-fallback').hidden=false
-    $('share-fallback').value=text
-    $('share-fallback').select()
+    status.textContent='Copy your result from the text below.'
+    fallback.value=text
+    fallback.hidden=false
+    fallback.focus()
+    fallback.select()
+  } finally {
+    button.disabled=false
   }
 })
 $('practice').addEventListener('click',()=>{

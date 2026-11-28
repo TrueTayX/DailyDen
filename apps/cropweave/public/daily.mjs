@@ -8,8 +8,18 @@ export function puzzleForDay(days,date) {
 
 export const starText = stars => '★'.repeat(stars)+'☆'.repeat(3-stars)
 
+export function sharePayload(puzzle,result,rule) {
+  return {
+    title: GAME_NAME,
+    text: `I scored ${result.coins} ${result.coins===1?'coin':'coins'} on ${GAME_NAME} #${puzzle.day}. Can you beat my score?\n`+
+      `${starText(result.stars)} · ${result.percent}% of best · ${rule}`,
+    url: GAME_URL+'/?ref=share'
+  }
+}
+
 export function shareText(puzzle,result,rule) {
-  return `${GAME_NAME} #${puzzle.day} ${starText(result.stars)} · ${result.coins} coins (${result.percent}% of best)\n${rule}\n${GAME_URL}/?ref=share`
+  const {text,url}=sharePayload(puzzle,result,rule)
+  return text+'\n'+url
 }
 
 export function summarized(records) {
