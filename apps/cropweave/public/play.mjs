@@ -115,7 +115,7 @@ const mark=(label,name)=>element('span',label,name)
 
 function cellLabel(i,type,data,fixed) {
   const [row,col]=plot.positions[i]
-  const label=type>=0?`${fixed?'fixed ':''}${plot.config.tiles[type].name}, ${data.total} ${data.total===1?'coin':'coins'}`:
+  const label=type>=0?`${fixed?'locked ':''}${plot.config.tiles[type].name}, ${data.total} ${data.total===1?'coin':'coins'}`:
     type===ROCK?'rock':type===WATER?'river':type===VOID?'outside the plot':'empty'
   return `Row ${row+1}, column ${col+1}, ${label}`
 }
@@ -135,7 +135,12 @@ function drawCell(node,board,i,scoreData,earlier=null,interactive=true) {
     node.classList.add('occupied')
     node.append(picture(type))
     if (data.total) node.append(mark(data.total,'tile-value'))
-    if (fixed) {node.classList.add('fixed');node.append(mark('◆','fixed-mark'))}
+    if (fixed) {
+      node.classList.add('fixed')
+      const badge=mark('', 'fixed-mark')
+      badge.setAttribute('aria-hidden','true')
+      node.append(badge)
+    }
     if (interactive) node.setAttribute('aria-description',tipFor(type))
   } else {
     node.removeAttribute('aria-description')
