@@ -424,7 +424,7 @@ $('achievements-button').addEventListener('click',()=>{
   $('achievement-count').textContent=badges.filter(badge=>badge.earned).length+' of '+badges.length+' earned'
   $('achievement-beta').hidden=!BETA
   $('achievement-beta').textContent=BETA_ACHIEVEMENTS
-    ? 'Daily farms finished since achievement testing began count toward badges.'
+    ? 'Only new daily finishes count. If you already finished today’s farm, you can start earning badges with the next puzzle.'
     : 'Achievement progress begins after Beta. Only completed daily farms count.'
   const groups=new Map()
   for (const badge of badges) {
