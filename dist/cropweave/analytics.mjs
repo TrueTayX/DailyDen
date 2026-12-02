@@ -1,6 +1,6 @@
 const endpoint = '/api/home-analytics/events?action=cropweave'
 const controls = new Set([
-  'help-button', 'settings-button', 'pickup', 'scores-button', 'undo', 'finish', 'results', 'return',
+  'help-button', 'settings-button', 'scores-button', 'undo', 'finish', 'results', 'return',
   'tour-again', 'contrast', 'motion', 'preview-enabled', 'reset-tips', 'stats-button', 'tour-back',
   'tour-next', 'share', 'practice', 'reveal', 'show-solution', 'feedback', 'achievements-button'
 ])
