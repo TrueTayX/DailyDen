@@ -31,7 +31,7 @@ function trackVisit() {
   if (new URLSearchParams(location.search).get('ref') === 'share') track('share_visit')
 }
 let plot,puzzle,official,run,events
-let practice=false,selected=null,inspected=null,recent=null,hovered=null,focusType=null,category=null,prediction=null
+let practice=false,selected=null,inspected=null,recent=null,hovered=null,focused=null,category=null,prediction=null
 let roving=0,hold,skipClick=false,deltaTimer,details
 const cells=[],trayButtons=[], scoreButtons=[]
 
@@ -95,14 +95,15 @@ function diagram(type) {
   $('diagram').replaceChildren(...Array.from({length:9},(_,i)=>element('span','',i===4?'center':positions.includes(i)?'affects':'')))
 }
 function updateTip() {
-  const type=inspected===null ? hovered??focusType??selected??recent : run.board[inspected]
+  const active=[hovered,focused].find(tile=>tile?.dataset.type!==undefined||run.board[targetIndex(tile)]>=0)
+  const index=inspected??targetIndex(active)
+  const cell=details.tiles[index]
+  const type=cell ? run.board[index] : (active?.dataset.type!==undefined ? Number(active.dataset.type) : selected??recent)
   const visible=Number.isInteger(type)&&type>=0
-  const cell=inspected===null ? null : details.tiles[inspected]
   $('tip-name').textContent=visible?plot.config.tiles[type].name+(cell?' · '+cell.total+' coins':''):'Piece scoring'
   $('tip-text').textContent=cell ? (cell.parts.flatMap((n,i)=>n?[n+' '+categories[i].name.toLowerCase()]:[]).join(' · ')||'No coins from this position.') :
     visible ? tipFor(type) : 'Choose a tile to see how it scores.'
-  $('tip-text').setAttribute('aria-live',inspected!==null?'polite':'off')
-  $('pickup').hidden=!cell||plot.permanent.has(inspected)||Boolean(run.result)
+  $('tip-text').setAttribute('aria-live',inspected!==null||(!hovered&&cell)?'polite':'off')
   diagram(visible?type:null)
   if (visible&&!practice&&!review) events.event('tip_shown',{tile:plot.config.tiles[type].id})
 }
@@ -274,19 +275,33 @@ function render(earlier=null) {
 }
 $('coins').setAttribute('aria-live','polite')
 
+function inspect(index) {
+  inspected=index
+  prediction=null
+  render()
+}
+
 function act(index) {
   const t=run.board[index]
   if (t===VOID||t===ROCK||t===WATER) return
   roving=index
   prediction=null
-  if (t>=0) {
-    inspected=index
-    recent=t
-    hovered=focusType=null
-    render()
+  if (t>=0&&(run.result||plot.permanent.has(index))) {
+    inspect(index)
     return
   }
   inspected=null
+  if (t>=0) {
+    run.history.push({index,before:t,selected})
+    run.board[index]=EMPTY
+    run.pickups++
+    recent=selected=t
+    $('message').textContent=plot.config.tiles[t].name+' returned to the hand.'
+    track('button',{detail:'pickup'})
+    render()
+    save()
+    return
+  }
   if (selected===null||run.result) {render();return}
   if (!legal(plot,index,selected)) {
     $('message').textContent='Ponds can only go on the edge of the plot.'
@@ -309,18 +324,6 @@ function act(index) {
   render(details)
   save()
 }
-$('pickup').addEventListener('click',()=>{
-  if (inspected===null||plot.permanent.has(inspected)||run.result) return
-  const index=inspected, type=run.board[index]
-  run.history.push({index,before:type,selected})
-  run.board[index]=EMPTY
-  run.pickups++
-  inspected=hovered=focusType=null
-  recent=selected=type
-  render()
-  cells[index].focus()
-  save()
-})
 $('undo').addEventListener('click',()=>{
   if (run.result) return
   const move=run.history.pop()
@@ -328,23 +331,22 @@ $('undo').addEventListener('click',()=>{
   run.undos++
   run.board[move.index]=move.before
   selected=move.selected
-  inspected=prediction=hovered=focusType=null
+  inspected=prediction=hovered=focused=null
   render()
   save()
 })
 
 const board=$('board')
 const targetIndex=target=>Number(target?.closest?.('[data-index]')?.dataset.index)
-const hoveredType=target=>{
-  const index=targetIndex(target)
-  const type=Number.isInteger(index)?run.board[index]:Number(target?.closest?.('[data-type]')?.dataset.type)
-  return type>=0?type:null
-}
+const tileTarget=target=>target?.closest?.('button[data-index],button[data-type]')??null
 for (const surface of [board,$('tray')]) {
-  surface.addEventListener('pointerover',e=>{if(e.pointerType!=='touch'){hovered=hoveredType(e.target);updateTip()}})
+  surface.addEventListener('pointerover',e=>{if(e.pointerType!=='touch'){hovered=tileTarget(e.target);updateTip()}})
   surface.addEventListener('pointerleave',()=>{hovered=null;updateTip()})
-  surface.addEventListener('focusin',e=>{focusType=hoveredType(e.target);updateTip()})
-  surface.addEventListener('focusout',e=>{focusType=hoveredType(e.relatedTarget);updateTip()})
+  surface.addEventListener('focusin',e=>{focused=tileTarget(e.target);updateTip()})
+  surface.addEventListener('focusout',e=>{focused=tileTarget(e.relatedTarget);updateTip()})
+}
+function canInspectOnHold(index) {
+  return run.board[index]>=0&&!run.result&&!plot.permanent.has(index)
 }
 function canPreview(index) {
   return settings.cropweavePreview&&selected!==null&&!run.result&&run.board[index]===EMPTY&&legal(plot,index,selected)
@@ -363,9 +365,17 @@ board.addEventListener('pointerdown',e=>{
   clearTimeout(hold)
   skipClick=false
   const index=targetIndex(e.target)
-  if (e.button!==0||!canPreview(index)) return
+  if (e.button!==0||(!canPreview(index)&&!canInspectOnHold(index))) return
   const controller=new AbortController()
-  hold=setTimeout(()=>{if(canPreview(index)){skipClick=true;preview(index)}},420)
+  hold=setTimeout(()=>{
+    if (canInspectOnHold(index)) {
+      skipClick=true
+      inspect(index)
+    } else if (canPreview(index)) {
+      skipClick=true
+      preview(index)
+    }
+  },420)
   for (const name of ['pointerup','pointercancel']) window.addEventListener(name,()=>{
     clearTimeout(hold)
     controller.abort()
@@ -374,7 +384,10 @@ board.addEventListener('pointerdown',e=>{
     if (Math.hypot(move.clientX-e.clientX,move.clientY-e.clientY)>10) clearTimeout(hold)
   },{signal:controller.signal})
 })
-board.addEventListener('contextmenu',e=>{if(canPreview(targetIndex(e.target)))e.preventDefault()})
+board.addEventListener('contextmenu',e=>{
+  const index=targetIndex(e.target)
+  if (canPreview(index)||canInspectOnHold(index)) e.preventDefault()
+})
 board.addEventListener('click',e=>{
   if (skipClick&&e.detail) {skipClick=false;return}
   const index=targetIndex(e.target)
@@ -531,7 +544,7 @@ $('return').addEventListener('click',()=>{
   outcome()
 })
 function resetBoard() {
-  selected=inspected=recent=hovered=focusType=category=prediction=null
+  selected=inspected=recent=hovered=focused=category=prediction=null
   $('message').textContent=''
   render()
 }
@@ -575,7 +588,7 @@ $('stats-button').addEventListener('click',()=>{
 const slides=[
   ['Plant every tile','Choose a tile in your hand, then an empty plot square. Place all the tiles in your hand to finish.'],
   ['Read the tile tips','Hover, focus, or tap a tile for the scoring rule and a map of where it applies.'],
-  ['Rearrange your farm','Tap a placed tile to inspect its coin breakdown. Use Pick up or Undo to change the layout.'],
+  ['Rearrange your farm','Tap a placed tile to return it to your hand, then tap an empty square to move it. Use Undo to restore your last move. Hover or hold a placed tile to see its coin breakdown.'],
   ['Make helpers count','Wells irrigate and Scarecrows protect. Select a scoring category to highlight where its coins came from.'],
   ['Check the rule card','Each plot has a rule card that can change how a familiar tile scores.']
 ]
