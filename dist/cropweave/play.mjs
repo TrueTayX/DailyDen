@@ -197,7 +197,7 @@ function createUI() {
     button.dataset.type=type
     const count=mark(n,'count')
     button.append(picture(type),element('small',tile.name.length>10?tile.name.split(' ').at(-1):tile.name),count)
-    if (type>=7&&puzzle.day-tile.unlock<14) button.append(mark('New','new'))
+    if (type>=7&&puzzle.day-tile.unlock<7) button.append(mark('New','new'))
     button.setAttribute('aria-description',tipFor(type))
     button.addEventListener('click',()=>{
       if (run.result||!amounts()[type]) return
