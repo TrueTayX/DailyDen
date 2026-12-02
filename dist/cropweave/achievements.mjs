@@ -44,8 +44,11 @@ function longestStreak(dates) {
 
 export function achievementProgress(records, rules = Object.values(versions).flatMap(version => Object.keys(version.cards))) {
   const availableRules = new Set(rules)
-  // Results from before this feature were all recorded during Beta.
-  const daily = Object.entries(records).filter(([, record]) => record?.result?.beta === false)
+  // Earlier Beta results did not carry an eligibility flag.
+  const daily = Object.entries(records).filter(([, record]) => {
+    const result = record?.result
+    return result && (result.achievementEligible ?? (result.beta === false))
+  })
     .sort(([first], [second]) => first.localeCompare(second))
   const twoStarResults = daily.filter(([, {result}]) => result.stars >= 2)
   const threeStarResults = daily.filter(([, {result}]) => result.stars === 3)
