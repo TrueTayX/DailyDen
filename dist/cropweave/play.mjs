@@ -1,5 +1,5 @@
 import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
-import { BETA,categories,sprite } from './config.mjs'
+import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
 import { cropAnalytics } from './analytics.mjs'
@@ -423,6 +423,9 @@ $('achievements-button').addEventListener('click',()=>{
   const badges=achievementProgress(object(store.read('progress',progress)))
   $('achievement-count').textContent=badges.filter(badge=>badge.earned).length+' of '+badges.length+' earned'
   $('achievement-beta').hidden=!BETA
+  $('achievement-beta').textContent=BETA_ACHIEVEMENTS
+    ? 'Daily farms finished since achievement testing began count toward badges.'
+    : 'Achievement progress begins after Beta. Only completed daily farms count.'
   const groups=new Map()
   for (const badge of badges) {
     if (!groups.has(badge.category)) {
@@ -463,12 +466,12 @@ function outcome(unlocked=[]) {
 }
 $('finish').addEventListener('click',()=>{
   if (run.result||amounts().some(Boolean)) return
-  const eligible=!practice&&!review&&!BETA
+  const eligible=!practice&&!review&&(!BETA||BETA_ACHIEVEMENTS)
   const before=eligible ? new Set(achievementProgress(object(store.read('progress',progress)))
     .filter(badge=>badge.earned).map(badge=>badge.id)) : null
   run.result=rating(puzzle,score(plot,run.board))
   if (!practice&&!review) Object.assign(run.result,{
-    beta:BETA, ruleCard:puzzle.ruleCard, weekday:new Date(puzzle.date+'T00:00:00Z').getUTCDay(), size:plot.size
+    beta:BETA, achievementEligible:eligible, ruleCard:puzzle.ruleCard, weekday:new Date(puzzle.date+'T00:00:00Z').getUTCDay(), size:plot.size
   })
   if (practice) $('message').textContent='Practice complete · '+run.result.coins+' coins.'
   if (!practice&&!review) {
