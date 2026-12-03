@@ -50,6 +50,7 @@ h1, h2, h3, p { margin: 0; }
 
 .hero h1 span { color: #f8ab68; }
 .hero p { margin-top: 1.15rem; color: #efe4ca; font-size: clamp(1rem, 2vw, 1.25rem); }
+.hero-note { display: inline-block; }
 
 .den {
   position: relative;
@@ -233,7 +234,7 @@ h1, h2, h3, p { margin: 0; }
   .hero { min-height: 9rem; }
   .den { min-height: 0; }
   .hero-copy { padding-block: .5rem; }
-  .hero p { margin-top: .65rem; }
+  .hero p { margin-top: .65rem; font-size: 1rem; }
   .game-copy { padding-block: .4rem; }
 }
 
@@ -269,8 +270,9 @@ h1, h2, h3, p { margin: 0; }
 @media (max-width: 39rem) {
   .info-page { width: calc(100% - 1.75rem); margin: 1.25rem auto 2rem; }
   .home-page .page, .home-page > .site-footer { width: calc(100% - 1.25rem); }
-  .hero { min-height: 5.3rem; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .hero { min-height: 5.3rem; grid-template-columns: minmax(0, 4fr) minmax(0, 1fr); }
   .hero h1 { font-size: clamp(2rem, 10vw, 3rem); }
+  .hero-note { display: block; }
   .game-grid { grid-template-columns: 1fr; gap: .42rem; }
   .game { flex-direction: row; min-height: 4.5rem; }
   .game .game-art {
@@ -310,10 +312,10 @@ h1, h2, h3, p { margin: 0; }
 
 @media (39rem < width <= 60rem) and (max-height: 28rem) and (orientation: landscape) {
   .home-page .page { margin-top: .45rem; padding-bottom: .4rem; }
-  .hero { min-height: 3.25rem; }
+  .hero { min-height: 3.25rem; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
   .hero-copy { padding: .35rem .7rem; }
   .hero h1 { font-size: 1.9rem; }
-  .hero p { margin-top: .16rem; }
+  .hero p { margin-top: .16rem; font-size: .8125rem; }
   .games, .game-grid { margin-top: .35rem; }
   .game-grid { gap: .4rem; }
   .games h2 { font-size: 1.1rem; padding-bottom: .2rem; }
