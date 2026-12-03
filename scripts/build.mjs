@@ -43,6 +43,7 @@ try {
   const footerPages = {
     'index.html': 'Daily Den feedback',
     'privacy.html': 'Daily Den privacy question',
+    'about.html': 'Daily Den feedback',
     'unruled/index.html': 'Unruled feedback',
     'unruled/privacy.html': 'Unruled feedback',
     [`${WIREWISE}/index.html`]: 'WireWise feedback',
