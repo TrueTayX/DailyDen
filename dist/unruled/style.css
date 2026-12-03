@@ -378,6 +378,7 @@ dialog p:last-child { margin-bottom: 0; color: var(--muted); }
 .achievement--earned .achievement-state { color: var(--good); }
 .achievement-description { font-size: .84rem; color: var(--muted); }
 .legal { max-width: 42rem; }
+.legal h2 { margin-bottom: .4rem; }
 .legal p { line-height: 1.55; }
 dialog { max-height: calc(100dvh - 2rem); overflow-y: auto; }
 
