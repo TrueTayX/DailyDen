@@ -243,7 +243,11 @@ function render(earlier=null) {
   const counts=amounts(), left=counts.reduce((a,b)=>a+b,0), total=plot.hand.reduce((a,b)=>a+b,0)
   const was=$('coins').textContent
   $('coins').textContent=details.coins
-  if (was!==String(details.coins)) $('coins').setAttribute('aria-label',details.coins+' coins')
+  if (was!==String(details.coins)) {
+    const unit=details.coins===1?'coin':'coins'
+    $('coin-unit').textContent=unit
+    $('coins').setAttribute('aria-label',details.coins+' '+unit)
+  }
   $('harvest-fill').style.width=Math.min(100,details.coins/puzzle.bestKnown.score*100)+'%'
   const result=rating(puzzle,details.coins)
   $('stars').textContent=starText(result.stars)
