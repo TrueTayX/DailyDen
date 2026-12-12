@@ -136,13 +136,19 @@
   </dialog>
   <dialog id="outcome" aria-labelledby="result-title">
     <header><h2 id="result-title">Harvest result</h2><form method="dialog"><button>Close</button></form></header>
+    <canvas id="share-card" width="1200" height="630" role="img" hidden></canvas>
     <p id="result-score" class="result-score"></p><p id="result-meta"></p>
     <div id="new-achievements" class="new-achievements" role="status" hidden></div>
-    <div class="dialog-actions"><button id="share" class="primary" type="button">Share result</button>
-      <button id="practice" type="button">Practice this puzzle</button>
-      <button id="reveal" type="button">See the best-known farm</button></div>
+    <div class="share-actions">
+      <button id="share" class="primary" type="button">Share<span> result</span></button>
+      <button id="copy-result" type="button" data-analytics-button="share">Copy<span> result</span></button>
+      <a id="save-card" hidden>Save image</a>
+    </div>
     <p id="copied" role="status"></p><textarea id="share-fallback" aria-label="Share text" readonly hidden></textarea>
-    <nav class="result-links"><a href="/wirewise/" data-analytics-button="switchlight">Play WireWise</a><a href="/">Daily Den</a><a id="feedback">Give beta feedback</a></nav>
+    <div class="dialog-actions">
+      <button id="practice" type="button">Practice<span> this puzzle</span></button>
+      <button id="reveal" type="button">Best-known farm</button></div>
+    <nav class="result-links"><a href="/wirewise/" data-analytics-button="switchlight">WireWise</a><a href="/">Daily Den</a><a id="feedback">Feedback</a></nav>
   </dialog>
   <dialog id="solution" aria-labelledby="solution-title">
     <header><h2 id="solution-title">Best-known farm</h2><form method="dialog"><button>Close</button></form></header>
