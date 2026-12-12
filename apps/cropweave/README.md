@@ -28,7 +28,7 @@ Simulated annealing and a separate beam search estimate benchmarks. Bounded exha
 
 The normal build works as static Cloudflare assets. The game writes bounded, anonymous beta event batches to local storage when network telemetry is disabled. For a Pages deployment with Functions, apply `migrations/0001_events.sql` to a D1 database, bind it as `CROPWEAVE_ANALYTICS`, and build with `npm run build -- --cropweave-analytics`. Worker Static Assets hosting requires routing the events handler through its Worker before enabling that build option. The game can load and finish without D1.
 
-The hub and game carry Beta wording, and the game has noindex. The [asset ledger](ASSETS.md) records the Beta sprites. Tiny Fox Art Co. art, broader name and handle clearance, and a separate Lineup promotion are public-launch follow-ups.
+The hub and game carry Beta wording, and the public game is included in the Daily Den sitemap. The [asset ledger](ASSETS.md) records the Beta sprites. Tiny Fox Art Co. art, broader name and handle clearance, and a separate Lineup promotion are public-launch follow-ups.
 
 ## Achievements
 
