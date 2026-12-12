@@ -1,3 +1,13 @@
+import { BETA } from './config.mjs'
+
+export function fromLineup(url, referrer) {
+  const params = new URL(url).searchParams
+  if (params.get('ref') === 'share') return false
+  if (['from', 'ref', 'utm_source'].some(key => ['lineup','lineup.day'].includes(params.get(key)?.toLowerCase()))) return true
+  try { return ['lineup.day','www.lineup.day'].includes(new URL(referrer).hostname) }
+  catch { return false }
+}
+
 const endpoint = '/api/home-analytics/events?action=cropweave'
 const controls = new Set([
   'help-button', 'settings-button', 'scores-button', 'undo', 'finish', 'results', 'return',
@@ -27,11 +37,13 @@ export function cropAnalytics(review) {
   function flush() {
     clearTimeout(timer)
     if (!queue.length) return
-    const body = JSON.stringify({ visitor, events: queue.splice(0) })
+    const body = JSON.stringify({ visitor, beta: BETA, events: queue.splice(0) })
     fetch(endpoint, { method: 'POST', credentials: 'omit', keepalive: true,
       headers: { 'Content-Type': 'application/json' }, body }).catch(() => {})
   }
   function record(kind, data = {}) {
+    // Keep new kinds isolated during a rolling deployment to the collector.
+    if (['tour_start','tour_complete','image_save','lineup_visit'].includes(kind)) flush()
     queue.push({ kind, id: crypto.randomUUID(), ...data })
     if (kind !== 'button' || queue.length >= 16) flush()
     else if (queue.length === 1) timer = setTimeout(flush, 1500)

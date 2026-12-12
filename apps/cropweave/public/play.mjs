@@ -5,7 +5,7 @@ import { getPuzzleDate,nextPuzzleMidnight,dayStreak,gameStorage,copyText } from 
 import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
-import { cropAnalytics } from './analytics.mjs'
+import { cropAnalytics,fromLineup } from './analytics.mjs'
 import { achievementProgress, eligibleDays, farmHighlights, ruleCount } from './achievements.mjs'
 import { telemetry } from './telemetry.mjs'
 
@@ -31,6 +31,7 @@ if (document.prerendering) document.addEventListener('prerenderingchange', track
 else trackVisit()
 function trackVisit() {
   track('visit')
+  if (fromLineup(location.href,document.referrer)) track('lineup_visit')
   if (new URLSearchParams(location.search).get('ref') === 'share') track('share_visit')
 }
 let calendar,plot,puzzle,official,run,events
@@ -558,7 +559,8 @@ $('finish').addEventListener('click',()=>{
     events.event('puzzle_finished',{...run.result,time:Math.min(86400000,Date.now()-run.started),undos:run.undos,
       pickups:run.pickups,preview:run.preview,beatBest:run.result.coins>puzzle.bestKnown.score})
     events.flush()
-    track('finish', { puzzle: puzzle.date, stars: run.result.stars, coins: run.result.coins })
+    track('finish', { puzzle: puzzle.date, stars: run.result.stars, coins: run.result.coins,
+      seconds: run.started ? Math.max(0,Math.round((Date.now()-run.started)/1000)) : undefined })
     if (run.result.golden) track('golden', {
       puzzle: puzzle.date, detail: run.result.coins>puzzle.bestKnown.score?'beat_best':'matched'
     })
@@ -570,6 +572,7 @@ $('finish').addEventListener('click',()=>{
   if (!practice) outcome(unlocked)
 })
 $('results').addEventListener('click',()=>outcome())
+$('save-card').addEventListener('click',()=>track('image_save'))
 $('share').addEventListener('click',()=>sendResult(true))
 $('copy-result').addEventListener('click',()=>sendResult(false))
 let statusTimer
@@ -584,6 +587,7 @@ async function sendResult(native) {
   const status=$('copied')
   const fallback=$('share-fallback')
   const rule=plot.config.cards[puzzle.ruleCard].name
+  const sharedDate=puzzle.date
   const payload=sharePayload(puzzle,official.result,rule)
   button.disabled=true
   shareStatus('')
@@ -594,7 +598,7 @@ async function sendResult(native) {
     try {
       if (native && typeof navigator.share==='function' && (typeof navigator.canShare!=='function'||navigator.canShare(payload))) {
         await navigator.share(payload)
-        track('share_success')
+        track('share_success',{puzzle:sharedDate,detail:'native'})
         shareStatus('Result shared.')
         return
       }
@@ -607,7 +611,7 @@ async function sendResult(native) {
 
     const text=shareText(puzzle,official.result,rule)
     if (await copyText(text)) {
-      track('share_success')
+      track('share_success',{puzzle:sharedDate,detail:'copy'})
       shareStatus('Result copied!')
       return
     }
@@ -676,7 +680,7 @@ $('stats-button').addEventListener('click',()=>{
   }))
   $('stats').showModal()
 })
-const tour=setupTutorial(store)
+const tour=setupTutorial(store,track)
 $('tour-again').addEventListener('click',()=>{close('help');tour()})
 $('reset-tips').addEventListener('click',()=>{close('settings');tour()})
 
@@ -700,7 +704,7 @@ function startFarm(next) {
   resetBoard()
   $('availability').hidden=true
   $('farm').hidden=false
-  if (!review&&!store.read('tour',false)) tour()
+  if (!review&&!store.read('tour',false)) tour(true)
 }
 
 function switchDay() {

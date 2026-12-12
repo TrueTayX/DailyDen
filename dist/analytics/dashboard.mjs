@@ -1,4 +1,4 @@
-import { cropCSV, renderButtons, renderCrop } from './crop-report.mjs'
+import { cropCSV, renderButtons, renderCrop, renderDaily } from './crop-report.mjs'
 
 const $ = id => document.getElementById(id)
 const endpoint = '/api/home-analytics/events'
@@ -22,6 +22,7 @@ if (crop) {
   $('home-report').hidden = true
   $('crop-report').hidden = false
   $('preset-label').hidden = false
+  $('release-label').hidden = false
   $('export-buttons').hidden = false
   $('export').textContent = 'Download daily CSV'
   $('filters').querySelector('button').textContent = 'Refresh'
@@ -174,14 +175,17 @@ function showLogin(message) {
 
 async function load(params) {
   try {
-    const data = await api('report', crop ? { game: 'cropweave', ...params } : params)
+    const data = await api('report', crop ? { game: 'cropweave', release: $('release').value, ...params } : params)
     report = data
     $('from').value = data.from
     $('to').value = data.to
     $('from').max = $('to').max = data.today
     $('login').hidden = true
     $('logout').hidden = false
-    $('status').textContent = ''
+    const legacy = crop && !data.release
+    $('release').disabled = legacy
+    if (legacy) $('release').value = 'all'
+    $('status').textContent = legacy ? 'Showing the original report. The new metrics need the updated analytics Worker.' : ''
     render(data)
   } catch (error) {
     if (error.status === 401) showLogin('')
@@ -220,7 +224,7 @@ function download(rows, label) {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `dailyden-${label}${report.from}-to-${report.to}.csv`
+  link.download = `dailyden-${label}${crop ? (report.release || 'all') + '-' : ''}${report.from}-to-${report.to}.csv`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
@@ -237,6 +241,7 @@ $('export').addEventListener('click', () => {
 $('export-buttons').addEventListener('click', () => {
   if (report) download(cropCSV(report, fullDays(report), $('button-day').value), 'cropweave-buttons-')
 })
+$('metric-group').addEventListener('change', () => { if (report) renderDaily(report, fullDays(report), table) })
 $('button-day').addEventListener('change', () => { if (report) renderButtons(report, table) })
 $('preset').addEventListener('change', () => {
   const range = Number($('preset').value)

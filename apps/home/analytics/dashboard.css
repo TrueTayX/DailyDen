@@ -45,3 +45,14 @@ select{font:inherit;color:inherit;min-height:44px;padding:5px 10px;border:1px so
 #crop-funnel p{display:flex;justify-content:space-between;margin:8px 0 2px}
 #crop-funnel progress{display:block;width:100%;accent-color:#3a6856}
 .breakdowns>section{min-width:0}
+#crop-insights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+#crop-insights h2{font-size:1.16rem}
+#crop-insights p{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0;padding:7px 0;border-top:1px solid #ebe7db;font-size:.9rem}
+#crop-insights strong{font-variant-numeric:tabular-nums;white-space:nowrap;color:#225640}
+#crop-insights small{color:#58695c;font-weight:400}
+.daily-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+.daily-heading h2{margin:0}
+#crop-daily :is(th,td):first-child{position:sticky;left:0;background:#fffdf7}
+#crop-daily th:first-child{z-index:2}
+#crop-daily th{z-index:1}
+@media(max-width:960px){#crop-insights{grid-template-columns:1fr}}

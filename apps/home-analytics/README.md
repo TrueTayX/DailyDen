@@ -35,6 +35,17 @@ The dashboard report is accessible only with a signed-in session. D1 stores a da
 2. Replace the code for `dailyden-home-analytics` with the updated [worker.mjs](worker.mjs) and deploy. Keep the existing `HOME_ANALYTICS` binding, dashboard secret, and `dailyden.games/api/home-analytics/events*` route.
 3. Play CropWeave with browser privacy signals off and open the [CropWeave report](https://dailyden.games/analytics/?game=cropweave) under the same sign-in. Select **Refresh** to load the latest counts.
 
-CropWeave counts a browser once a day for visits, once per daily puzzle for first placements and finished farms, and once per puzzle per day for completed puzzles reopened. Practice play does not enter the official funnel. Button clicks count individually. The share metrics include copy attempts, copy successes and failures, and arrivals from tagged result links. The achievements column is ready for an award event when that feature is implemented. Collection begins after the migration and Worker update. Counts reflect the Pacific day on which the collector received the event.
+CropWeave counts a browser once a day for visits, once per daily puzzle for first placements and finished farms, and once per puzzle per day for completed puzzles reopened. Practice play does not enter the official funnel. Button clicks count individually. The share metrics include copy attempts, copy successes and failures, and arrivals from tagged result links. Achievement counts come from newly earned badges. Collection begins after the migration and Worker update. Counts reflect the Pacific day on which the collector received the event.
 
 To enable Golden farm and above-benchmark counts, deploy the latest [Worker](worker.mjs). It writes to the existing CropWeave activity table. Achievement events are deduplicated per browser and badge. No additional database migration is required.
+
+## CropWeave launch metrics
+
+Deploy the single file `worker.mjs` on `dailyden-home-analytics` with the existing D1 binding and admin secret. No migration is needed after 0002. Deploy the Worker first when possible. The dashboard detects older reports and displays a notice until the Worker is updated. The site does not automatically refresh reports.
+
+* Untagged historical traffic belongs to Beta. Production browser keys use a separate prefix. All releases counts a browser in each release it used.
+* Return rates use first visits in the selected range. The numerator counts a visit exactly one or seven Pacific dates later, including returns after the end of the selected range. Only complete return days contribute to either count.
+* Tutorial counts use the first automatic tour and reaching its final lesson. Manual replays are excluded. Lineup traffic uses the lineup.day host or a recognized from, ref or utm_source tag. No raw referrer is submitted.
+* New finishes store elapsed seconds in the existing detail field. Elapsed time includes breaks. Missing or implausible durations over seven days are excluded from the median. The range median includes every measured finish.
+* The share rate counts tracked finishes with at least one successful native share or copy per browser and puzzle, even if shared later. Attempts, successful actions and Save Image clicks have separate totals. A share sheet cannot confirm delivery. Image saving cannot confirm the file was kept.
+* Historical visits and stars support retrospective return and star rates. Other new measurements begin when both the client and Worker are deployed.

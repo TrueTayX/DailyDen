@@ -49,7 +49,7 @@ function validDay(day) {
 
 const cropMilestones = new Set(['start', 'finish', 'reopen', 'golden'])
 const cropEvents = new Set(['visit', 'share_visit', 'share_attempt', 'share_success', 'share_failure',
-  'achievement', 'practice', 'reveal', 'button', ...cropMilestones])
+  'achievement', 'practice', 'reveal', 'button', 'tour_start', 'tour_complete', 'lineup_visit', 'image_save', ...cropMilestones])
 const cropButtons = new Set([
   'help-button', 'settings-button', 'pickup', 'scores-button', 'undo', 'finish', 'results', 'return',
   'tour-again', 'contrast', 'motion', 'preview-enabled', 'reset-tips', 'stats-button', 'tour-back',
@@ -65,6 +65,8 @@ function validCropEvent(event, day) {
   if (event.kind === 'finish' &&
       (!Number.isInteger(event.stars) || event.stars < 0 || event.stars > 3 ||
        !Number.isInteger(event.coins) || event.coins < 0 || event.coins > 10000)) return false
+  if (event.kind === 'share_success' && event.puzzle !== undefined &&
+      (typeof event.puzzle !== 'string' || !validDay(event.puzzle) || event.puzzle > day || !['native','copy'].includes(event.detail))) return false
   if (event.kind === 'golden') return event.detail === 'matched' || event.detail === 'beat_best'
   if (event.kind === 'achievement') return typeof event.detail === 'string' && /^[a-z0-9-]{1,40}$/.test(event.detail)
   if (event.kind === 'button') return cropButtons.has(event.detail) ||
@@ -75,24 +77,39 @@ function validCropEvent(event, day) {
 async function storeCropEvents(request, env) {
   const input = await readJSON(request.body, 4096)
   const day = dayFormat.format(new Date())
-  if (!input || typeof input.visitor !== 'string' || !uuid.test(input.visitor) ||
+  if (!input || (input.beta !== undefined && typeof input.beta !== 'boolean') || typeof input.visitor !== 'string' || !uuid.test(input.visitor) ||
       !Array.isArray(input.events) || !input.events.length || input.events.length > 16 ||
       !input.events.every(event => validCropEvent(event, day))) return json({ error: 'Invalid event batch.' }, 400)
 
   const hash = await crypto.subtle.digest('SHA-256', encoder.encode('cropweave:' + input.visitor))
-  const visitor = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+  // Legacy IDs are hexadecimal and all pre-launch records are beta.
+  // Give production its own first visits, milestone keys and retention cohorts.
+  const visitor = (input.beta === false ? 'live/' : '') + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
   try {
     const db = env.HOME_ANALYTICS
-    const statements = input.events.map(event => {
-      const { kind, id, puzzle } = event
-      const dedup = kind === 'start' || kind === 'finish' || kind === 'golden' ? puzzle :
-        kind === 'achievement' ? event.detail :
-        kind === 'reopen' ? day + ':' + puzzle : kind === 'visit' || kind === 'share_visit' ? day : id
-      return db.prepare(`INSERT OR IGNORE INTO cropweave_activity
+    const statements = []
+    function add(kind, dedup, detail = '', stars = null, coins = null) {
+      statements.push(db.prepare(`INSERT OR IGNORE INTO cropweave_activity
         (event_key, day, visitor, kind, detail, stars, coins) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-        .bind(`${visitor}:${kind}:${dedup}`, day, visitor, kind,
-          ['button', 'golden', 'achievement'].includes(kind) ? event.detail : '', kind === 'finish' ? event.stars : null, kind === 'finish' ? event.coins : null)
-    })
+        .bind(`${visitor}:${kind}:${dedup}`, day, visitor, kind, detail, stars, coins))
+    }
+    for (const event of input.events) {
+      const { kind, id, puzzle, seconds } = event
+      if (kind === 'finish') {
+        const timed = Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 604800
+        add(kind, puzzle, timed ? String(seconds) : input.beta !== undefined ? 'untimed' : '', event.stars, event.coins)
+      } else if (kind === 'share_success' && puzzle) {
+        add(kind, id, event.detail)
+        add('shared_farm', puzzle)
+      } else {
+        const dedup = kind === 'start' || kind === 'golden' ? puzzle :
+          kind === 'achievement' ? event.detail :
+          kind === 'tour_start' || kind === 'tour_complete' ? 'first' :
+          kind === 'reopen' ? day + ':' + puzzle :
+          ['visit', 'share_visit', 'lineup_visit'].includes(kind) ? day : id
+        add(kind, dedup, kind === 'visit' && input.beta !== undefined ? 'v2' : ['button', 'golden', 'achievement'].includes(kind) ? event.detail : '')
+      }
+    }
     if (input.events.some(event => event.kind === 'visit')) {
       statements.unshift(db.prepare(`INSERT INTO cropweave_visitors (visitor, first_day) VALUES (?, ?)
         ON CONFLICT(visitor) DO UPDATE SET first_day = MIN(first_day, excluded.first_day)`).bind(visitor, day))
@@ -105,12 +122,34 @@ async function storeCropEvents(request, env) {
   }
 }
 
-async function cropReport(db, from, to, today) {
+async function cropReport(db, from, to, today, release) {
+  if (!['all','beta','production'].includes(release)) return json({ error: 'Unknown release.' }, 400)
+  const filter = release === 'all' ? '1' : release === 'production' ?
+    "e.visitor GLOB 'live/*'" : "e.visitor NOT GLOB 'live/*'"
+  const range = `e.day BETWEEN ? AND ? AND ${filter}`
+  // Look up subsequent visits by primary key, even beyond the selected end date.
+  // A cohort matures only after its entire return day has elapsed.
+  const retention = n => `SUM(CASE WHEN e.kind='visit' AND e.day=v.first_day AND date(e.day,'+${n} days')<'${today}'
+    THEN EXISTS(SELECT 1 FROM cropweave_activity r WHERE r.event_key=e.visitor||':visit:'||date(e.day,'+${n} days')) END) AS retained_${n}`
+
   const queries = [
     `SELECT e.day, SUM(kind='visit') AS players,
       SUM(kind='visit' AND v.first_day=e.day) AS new_players,
       SUM(kind='visit' AND v.first_day<e.day) AS returning_players,
       SUM(kind='start') AS starts, SUM(kind='finish') AS finishes,
+      ${retention(1)}, ${retention(7)},
+      SUM(kind='visit' AND detail='v2') AS measured_visits, SUM(kind='lineup_visit') AS lineup_visits, SUM(kind='image_save') AS image_saves,
+      SUM(kind='tour_start') AS tour_starts,
+      SUM(kind='tour_start' AND EXISTS(SELECT 1 FROM cropweave_activity c
+        WHERE c.event_key=e.visitor||':tour_complete:first')) AS tour_completions,
+      SUM(kind='finish' AND detail!='') AS tracked_finishes,
+      SUM(kind='finish' AND detail!='' AND EXISTS(SELECT 1 FROM cropweave_activity s
+        WHERE s.event_key=e.visitor||':shared_farm:'||substr(e.event_key,-10))) AS shared_farms,
+      SUM(kind='share_success' AND detail='native') AS native_shares,
+      SUM(kind='share_success' AND detail='copy') AS copies,
+      SUM(kind='finish' AND stars=0) AS zero_stars,
+      SUM(kind='finish' AND stars=1) AS one_star,
+      SUM(kind='finish' AND stars=2) AS two_stars,
       SUM(kind='finish' AND stars=3) AS three_stars,
       SUM(kind='golden') AS golden_farms,
       SUM(kind='golden' AND detail='beat_best') AS beat_best,
@@ -120,19 +159,31 @@ async function cropReport(db, from, to, today) {
       SUM(kind='achievement') AS achievements, SUM(kind='reopen') AS reopens,
       SUM(kind='practice') AS practices, SUM(kind='reveal') AS reveals
       FROM cropweave_activity e LEFT JOIN cropweave_visitors v USING(visitor)
-      WHERE e.day BETWEEN ? AND ? GROUP BY e.day ORDER BY e.day DESC`,
+      WHERE ${range} GROUP BY e.day ORDER BY e.day DESC`,
     `SELECT day, detail AS button, COUNT(*) AS clicks, COUNT(DISTINCT visitor) AS browsers
-      FROM cropweave_activity WHERE kind='button' AND day BETWEEN ? AND ? GROUP BY day, detail
+      FROM cropweave_activity e WHERE kind='button' AND ${range} GROUP BY day, detail
       ORDER BY day DESC, clicks DESC, button`,
-    `SELECT kind, COUNT(DISTINCT visitor) AS browsers FROM cropweave_activity
-      WHERE kind IN ('visit','start','finish') AND day BETWEEN ? AND ? GROUP BY kind`
+    `SELECT kind, COUNT(DISTINCT visitor) AS browsers FROM cropweave_activity e
+      WHERE kind IN ('visit','start','finish') AND ${range} GROUP BY kind`,
+    `WITH times AS (
+        SELECT day, CAST(detail AS INTEGER) AS seconds FROM cropweave_activity e
+        WHERE kind='finish' AND detail GLOB '[0-9]*' AND ${range}
+      ), ranked AS (
+        SELECT day, seconds, ROW_NUMBER() OVER (PARTITION BY day ORDER BY seconds) AS pos,
+          COUNT(*) OVER (PARTITION BY day) AS n
+        FROM (SELECT day,seconds FROM times UNION ALL SELECT NULL,seconds FROM times)
+      )
+      SELECT day, AVG(seconds) AS median_seconds FROM ranked
+        WHERE pos IN ((n+1)/2,(n+2)/2) GROUP BY day`
   ]
-  const [daily, buttons, funnel, tracking] = await db.batch([
+  const [daily, buttons, funnel, times, tracking] = await db.batch([
     ...queries.map(query => db.prepare(query).bind(from, to)),
-    db.prepare('SELECT MIN(first_day) AS first_day FROM cropweave_visitors')
+    db.prepare(`SELECT MIN(first_day) AS first_day FROM cropweave_visitors e WHERE ${filter}`)
   ])
-  return json({ from, to, today, daily: daily.results, buttons: buttons.results,
-    funnel: funnel.results, trackingSince: tracking.results[0]?.first_day ?? null })
+  const medians = new Map(times.results.map(row => [row.day, row.median_seconds]))
+  return json({ from, to, today, release, medianSeconds: medians.get(null) ?? null,
+    daily: daily.results.map(row => ({ ...row, median_seconds: medians.get(row.day) ?? null })),
+    buttons: buttons.results, funnel: funnel.results, trackingSince: tracking.results[0]?.first_day ?? null })
 }
 
 async function dashboard(request, env, url, action) {
@@ -174,7 +225,7 @@ async function dashboard(request, env, url, action) {
   }
 
   try {
-    if (url.searchParams.get('game') === 'cropweave') return await cropReport(env.HOME_ANALYTICS, from, to, today)
+    if (url.searchParams.get('game') === 'cropweave') return await cropReport(env.HOME_ANALYTICS, from, to, today, url.searchParams.get('release') || 'all')
     const queries = [
       'SELECT * FROM homepage_daily WHERE day BETWEEN ? AND ? ORDER BY day',
       'SELECT source, SUM(unique_browsers) AS browser_days, SUM(page_views) AS page_views FROM homepage_referrals WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY page_views DESC, source',
