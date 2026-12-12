@@ -24,9 +24,13 @@ const catalog = {
   ],
   Stars: [
     ['rising-star', 'Rising star', 'Earn at least 2 stars on a daily farm.', 'twoStars', 1],
+    ['growing-season', 'Growing season', 'Earn at least 2 stars on 5 daily farms.', 'twoStars', 5, 'sunflower'],
+    ['skilled-farmer', 'Skilled farmer', 'Earn at least 2 stars on 20 daily farms.', 'twoStars', 20, 'corn'],
+    ['master-grower', 'Master grower', 'Earn at least 2 stars on 50 daily farms.', 'twoStars', 50, 'pear-tree'],
+    ['harvest-legend', 'Harvest legend', 'Earn at least 2 stars on 100 daily farms.', 'twoStars', 100, 'windmill'],
     ['bumper-crop', 'Bumper crop', 'Earn 3 stars on a daily farm.', 'threeStars', 1],
-    ['triple-threat', 'Triple threat', 'Earn 3 stars on 10 daily farms.', 'threeStars', 10],
-    ['harvest-festival', 'Harvest festival', 'Earn 3 stars on 50 daily farms.', 'threeStars', 50]
+    ['triple-threat', 'Triple threat', 'Earn 3 stars on 3 daily farms.', 'threeStars', 3],
+    ['harvest-festival', 'Harvest festival', 'Earn 3 stars on 15 daily farms.', 'threeStars', 15]
   ],
   Golden: [
     ['golden-farm', 'Golden farm', 'Match or beat a daily farm’s best-known score.', 'golden', 1],
