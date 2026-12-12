@@ -2,11 +2,11 @@ import {score} from './engine.mjs'
 import {lesson,patch,practiceBoard} from './guidance.mjs'
 import {sprite} from './config.mjs'
 
-export function setupTutorial(store) {
+export function setupTutorial(store,track) {
   const get=id=>document.getElementById(id)
   const dialog=get('tutorial')
   const hand=get('tour-hand'), board=get('tour-board')
-  let step,selected
+  let step,selected,firstTour
 
   function image(id) {
     const img=document.createElement('img')
@@ -16,6 +16,10 @@ export function setupTutorial(store) {
   }
   function draw(moveFocus=true) {
     const action=lesson[step]
+    if (firstTour && !action) {
+      firstTour=false
+      track('tour_complete')
+    }
     const layout=practiceBoard(step)
     const details=score(patch,layout,true)
     const tile=action && patch.config.tiles[patch.byId[action.tile]]
@@ -73,7 +77,9 @@ export function setupTutorial(store) {
   dialog.addEventListener('close',()=>store.write('tour',true))
   get('tour-back').onclick=()=>{step--;selected=false;draw()}
   get('tour-next').onclick=()=>dialog.close()
-  return ()=>{
+  return (initial=false)=>{
+    firstTour=initial
+    if (initial) track('tour_start')
     step=0
     selected=false
     draw(false)

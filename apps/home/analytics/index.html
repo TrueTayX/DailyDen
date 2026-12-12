@@ -33,6 +33,9 @@
             <option value="90">Last 90 days</option>
           </select>
         </label>
+        <label id="release-label" hidden>Release
+          <select id="release"><option value="all">All releases</option><option value="beta">Beta</option><option value="production">Production</option></select>
+        </label>
         <label>From <input id="from" type="date" required></label>
         <label>Through <input id="to" type="date" required></label>
         <button class="primary">Apply</button>
@@ -64,7 +67,7 @@
           <section class="surface">
             <h2>Funnel reach</h2>
             <div id="crop-funnel"></div>
-            <p class="muted">Unique browsers at each stage in the selected dates. A player can start and finish on different days.</p>
+            <p class="muted">Unique browsers at each stage in the selected dates. Starts and finishes can fall on different days.</p>
           </section>
           <section class="surface">
             <h2>Daily players</h2>
@@ -72,9 +75,20 @@
             <p id="crop-tracking" class="muted"></p>
           </section>
         </div>
+        <div id="crop-insights" hidden>
+          <section class="surface"><h2>First visits and returns</h2><div id="crop-retention"></div></section>
+          <section class="surface"><h2>Finished farms</h2><div id="crop-stars"></div></section>
+          <section class="surface"><h2>Sharing and referrals</h2><div id="crop-sharing"></div></section>
+        </div>
         <section class="surface crop-daily">
-          <h2>Daily funnel totals</h2>
-          <p class="muted">Select a day to see its button activity. Rates compare events on that day.</p>
+          <div class="daily-heading"><h2>Daily results</h2>
+            <label>Show <select id="metric-group">
+              <option value="play">Players and play</option><option value="retention">Tutorial and returns</option>
+              <option value="score">Scores and stars</option><option value="sharing">Sharing and referrals</option>
+              <option value="all">All columns</option>
+            </select></label>
+          </div>
+          <p class="muted">Select a date for button clicks. The daily CSV includes all columns.</p>
           <div id="crop-daily"></div>
         </section>
         <div class="breakdowns">
@@ -85,9 +99,12 @@
           </section>
           <section class="surface">
             <h2>How to read these numbers</h2>
+            <p>Day 1 and day 7 count new browsers that visited again exactly one or seven Pacific days later. Only fully elapsed return days count, even if outside the date range. Tutorial completion counts first-time players who reached the final lesson.</p>
+            <p>Median time runs from the first placement to finish, including breaks. Share rate counts each tracked farm once if it was shared or copied, even on a later day. Image saves count clicks. Lineup and shared links count each browser once per source per day.</p>
+            <p>Earlier records count as Beta. Each release counts browsers separately. A dash means data is unavailable or the rate has no eligible players.</p>
             <p>New players are browsers first seen since tracking began. Reloads count once per day. Starts and finishes count once per browser per puzzle. Reopens count once per browser per puzzle per day.</p>
             <p>Share attempts include opening the device’s share sheet or copying a result. Share visits come from tagged result links. Achievement counts include eligible daily finishes during achievement testing. Golden farm counts include ties and scores above the best-known result.</p>
-            <p>Gameplay in practice mode is excluded from starts and finishes. Practice and reveal actions have their own counts. Select <strong>Refresh</strong> to load current data.</p>
+            <p>Gameplay in practice mode is excluded from starts and finishes. Practice and reveal actions have their own counts. Select <strong>Refresh</strong> to update the report.</p>
           </section>
         </div>
       </div>
