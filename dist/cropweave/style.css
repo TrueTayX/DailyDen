@@ -398,8 +398,17 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 #achievements {width:min(100% - 18px,660px)}
 #achievements > header {position:sticky;top:-20px;z-index:1;padding-block:5px;background:var(--panel)}
 #achievement-count {color:var(--forest);font-weight:800}
-.achievement-beta {padding:9px 11px;background:#fff0c9;border-radius:8px;color:#624923;font-size:.86rem}
-#achievement-groups h3 {margin:14px 0 6px;font:700 1.1rem Georgia,serif}
+.badge-summary {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;margin-top:8px}
+#achievement-streak {font-size:.8rem;font-weight:650}
+.achievement-beta,#achievement-groups section>p {font-size:.8rem;color:#495b51;margin:3px 0 8px}
+#next-badges {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#next-badges button {display:flex;align-items:center;gap:6px;text-align:left;padding:6px;background:#fff4d6;border-color:#c9ab69;font-size:.8rem}
+#next-badges button:hover {background:#fae6ad}
+#next-badges img {width:32px;height:32px}
+#next-badges strong {margin-left:auto;font-size:.75rem}
+.strategy-medal {border-radius:50%;border:2px solid #ddad4a;padding:1%;background:radial-gradient(#688453,#123f30 72%);box-shadow:inset 0 0 0 1px #ffe391}
+#achievements li:focus {outline:3px solid var(--accent);outline-offset:1px}
+#next-up h3,#achievement-groups h3 {margin:14px 0 6px;font:700 1.1rem Georgia,serif}
 .achievement-grid {
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
   list-style:none;margin:0;padding:0;
@@ -409,13 +418,27 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#f5f0e0;
 }
 .achievement-grid img,.new-achievements img {width:46px;height:46px;object-fit:contain}
-.achievement-grid .badge-locked img {filter:saturate(.6)}
-.achievement-grid .badge-earned {border-color:#9e8c58;background:#e9edd3}
+.achievement-grid .badge-locked {background:#f5f2eb}
+.achievement-grid .badge-locked img,#next-badges img {filter:grayscale(1);opacity:.52}
+.achievement-grid .badge-earned {border-color:#c08f31;background:#154736;color:#fffdf1;box-shadow:inset 0 0 0 1px #e6b752}
+.achievement-grid .badge-earned p {color:#edf5e7}
+.badge-earned .badge-progress {color:#ffdf85}
+.achievement-grid progress {display:block;appearance:none;width:100%;height:5px;border:0;margin:7px 0 2px;border-radius:4px;overflow:hidden;background:#d7d6c9}
+.achievement-grid progress::-webkit-progress-bar {background:#d7d6c9}
+.achievement-grid progress::-webkit-progress-value {background:#47705a}
+.achievement-grid progress::-moz-progress-bar {background:#47705a}
 .achievement-grid strong {display:block;font:700 1rem Georgia,serif}
 .achievement-grid p {margin:3px 0 0;color:var(--muted);font-size:.76rem;line-height:1.28}
 .badge-progress {color:var(--forest);font-size:.72rem;font-weight:800;white-space:nowrap}
 .new-achievements {display:flex;align-items:center;gap:8px;margin-top:10px;padding:5px 8px;background:#e9edd3;border-radius:8px}
 .new-achievements p {margin:0;font-weight:750}
-@media(max-width:520px) {
+@media(max-width:610px) {
+  #achievements {padding:13px}
+  #achievements>header {top:-13px}
   .achievement-grid {grid-template-columns:1fr}
+  #next-badges button {font-size:.74rem;flex-wrap:wrap}
+  #next-badges img {display:none}
+  .achievement-grid li {padding:8px;min-height:78px}
+  .achievement-grid p {font-size:.8rem}
+  .badge-progress {font-size:.75rem}
 }

@@ -1,3 +1,4 @@
+import { compile, WATER } from './engine.mjs'
 import { versions } from './config.mjs'
 
 const catalog = {
@@ -6,6 +7,14 @@ const catalog = {
     ['green-thumb', 'Green thumb', 'Finish 10 daily farms.', 'farms', 10],
     ['homesteader', 'Homesteader', 'Finish 50 daily farms.', 'farms', 50],
     ['century-farm', 'Century farm', 'Finish 100 daily farms.', 'farms', 100]
+  ],
+  Strategy: [
+    ['busy-bees', 'Busy bees', 'Place 3 flowers beside one Beehive.', 'flowers', 3, 'beehive'],
+    ['fields-of-gold', 'Fields of gold', 'Connect 5 Wheat tiles along their sides.', 'wheat', 5, 'wheat'],
+    ['guardian', 'Guardian of the farm', 'Protect 5 crops with one Scarecrow.', 'protectedCrops', 5, 'scarecrow'],
+    ['water-works', 'Water works', 'Water 3 crops with one Well.', 'watered', 3, 'well'],
+    ['barn-raiser', 'Barn raiser', 'Line up 6 crops in one Barn’s row and column combined.', 'barn', 6, 'barn'],
+    ['perfect-harmony', 'Perfect harmony', 'Water, protect and pollinate the same crop.', 'bonuses', 3, 'carrot']
   ],
   Streak: [
     ['three-in-a-row', 'Three in a row', 'Finish 3 daily farms in a row.', 'streak', 3],
@@ -42,31 +51,87 @@ function longestStreak(dates) {
   return best
 }
 
-export function achievementProgress(records, rules = Object.values(versions).flatMap(version => Object.keys(version.cards))) {
-  const availableRules = new Set(rules)
+const rulesInGame = Object.values(versions).flatMap(version => Object.keys(version.cards))
+export const ruleCount = new Set(rulesInGame).size
+const originalRuleCount = 10
+
+export function eligibleDays(records) {
   // Earlier Beta results did not carry an eligibility flag.
-  const daily = Object.entries(records).filter(([, record]) => {
-    const result = record?.result
+  return Object.keys(records).filter(date=>{
+    const result=records[date]?.result
     return result && (result.achievementEligible ?? (result.beta === false))
-  })
-    .sort(([first], [second]) => first.localeCompare(second))
+  }).sort()
+}
+
+export function achievementProgress(records, rules = rulesInGame, days = {}) {
+  const availableRules = new Set(rules)
+  const daily = eligibleDays(records).map(date=>[date,records[date]])
+  const highlights = {}
+  const collected = new Set()
+  let almanacGoal = availableRules.size
+  for (const [date,{result,board,highlights:saved}] of daily) {
+    if (availableRules.has(result.ruleCard)) collected.add(result.ruleCard)
+    // Preserve a complete edition when later releases introduce more cards.
+    const edition=result.ruleCount ?? originalRuleCount
+    if (collected.size>=edition) almanacGoal=Math.min(almanacGoal,edition)
+    let stats=saved
+    if (!stats && Array.isArray(board) && days[date]) {
+      const plot=compile(days[date])
+      if (board.length===plot.origin.length) stats=farmHighlights(plot,board)
+    }
+    for (const [, , , key] of catalog.Strategy) {
+      highlights[key]=Math.max(highlights[key]??0,stats?.[key]??0)
+    }
+  }
   const twoStarResults = daily.filter(([, {result}]) => result.stars >= 2)
   const threeStarResults = daily.filter(([, {result}]) => result.stars === 3)
   const counts = {
+    ...highlights,
     farms: daily.length,
     streak: longestStreak(daily.map(([date]) => date)),
     twoStars: twoStarResults.length,
     threeStars: threeStarResults.length,
     golden: daily.filter(([, {result}]) => result.golden).length,
-    rules: new Set(daily.map(([, {result}]) => result.ruleCard).filter(rule => availableRules.has(rule))).size,
+    rules: collected.size,
     weekends: threeStarResults.filter(([date, {result}]) =>
       [0, 6].includes(result.weekday ?? new Date(date + 'T00:00:00Z').getUTCDay())).length,
     twoStarStreak: longestStreak(twoStarResults.map(([date]) => date))
   }
 
-  return Object.entries(catalog).flatMap(([category, entries]) => entries.map(([id, name, description, metric, target]) => {
-    const goal = target ?? availableRules.size
-    const count = counts[metric]
-    return { id, category, name, description, count: Math.min(count, goal), goal, earned: goal > 0 && count >= goal }
+  return Object.entries(catalog).flatMap(([category, entries]) => entries.map(([id, name, description, metric, target, art]) => {
+    const goal = target ?? almanacGoal
+    const count = counts[metric] ?? 0
+    return { id, art, category, name, description, count: Math.min(count, goal), goal, earned: goal > 0 && count >= goal }
   }))
+}
+
+// Each record is a personal best on one finished farm, never a sum across farms.
+export function farmHighlights(plot, board) {
+  const best = { flowers:0, wheat:0, protectedCrops:0, watered:0, barn:0, bonuses:0 }
+  const {byId:id, neighbors} = plot
+  const group = i => plot.config.tiles[board[i]]?.group
+  const crop = i => group(i)==='crop'
+  const seen = new Set()
+  for (const [i,tile] of board.entries()) {
+    const {side,area,line} = neighbors[i]
+    if (tile===id.beehive) best.flowers=Math.max(best.flowers,side.filter(j=>group(j)==='flower').length)
+    if (tile===id.scarecrow) best.protectedCrops=Math.max(best.protectedCrops,area.filter(crop).length)
+    if (tile===id.well) best.watered=Math.max(best.watered,side.filter(crop).length)
+    if (tile===id.barn) best.barn=Math.max(best.barn,line.filter(crop).length)
+    if (crop(i)) {
+      const water=side.some(j=>board[j]===id.well||board[j]===WATER)||area.some(j=>board[j]===id.pond)
+      const protectedHere=area.some(j=>board[j]===id.scarecrow)
+      const pollinated=side.some(j=>board[j]===id.beehive)
+      best.bonuses=Math.max(best.bonuses,Number(water)+Number(protectedHere)+Number(pollinated))
+    }
+    if (tile===id.wheat && !seen.has(i)) {
+      const patch=new Set([i])
+      for (const cell of patch) {
+        seen.add(cell)
+        for (const j of neighbors[cell].side) if (board[j]===id.wheat) patch.add(j)
+      }
+      best.wheat=Math.max(best.wheat,patch.size)
+    }
+  }
+  return best
 }

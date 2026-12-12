@@ -3,7 +3,7 @@ import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
 import { cropAnalytics } from './analytics.mjs'
-import { achievementProgress } from './achievements.mjs'
+import { achievementProgress, eligibleDays, farmHighlights, ruleCount } from './achievements.mjs'
 import { telemetry } from './telemetry.mjs'
 
 const $=id=>document.getElementById(id)
@@ -30,7 +30,7 @@ function trackVisit() {
   track('visit')
   if (new URLSearchParams(location.search).get('ref') === 'share') track('share_visit')
 }
-let plot,puzzle,official,run,events
+let calendar,plot,puzzle,official,run,events
 let practice=false,selected=null,inspected=null,recent=null,hovered=null,focused=null,category=null,prediction=null
 let roving=0,hold,skipClick=false,deltaTimer,details
 const cells=[],trayButtons=[], scoreButtons=[]
@@ -416,7 +416,8 @@ board.addEventListener('keydown',e=>{
 })
 function achievementArt(badge) {
   const image=element('img')
-  image.src='./art/achievements/'+badge.id+'.webp'
+  image.src=badge.art?sprite[badge.art]:'./art/achievements/'+badge.id+'.webp'
+  if (badge.art) image.className='strategy-medal'
   image.alt=''
   image.width=64
   image.height=64
@@ -424,30 +425,60 @@ function achievementArt(badge) {
 }
 
 $('achievements-button').addEventListener('click',()=>{
-  const badges=achievementProgress(object(store.read('progress',progress)))
-  $('achievement-count').textContent=badges.filter(badge=>badge.earned).length+' of '+badges.length+' earned'
-  $('achievement-beta').hidden=!BETA
-  $('achievement-beta').textContent=BETA_ACHIEVEMENTS
-    ? 'Only new daily finishes count. If you already finished today’s farm, you can start earning badges with the next puzzle.'
-    : 'Achievement progress begins after Beta. Only completed daily farms count.'
+  const records=object(store.read('progress',progress))
+  const badges=achievementProgress(records,undefined,calendar)
+  const earned=badges.filter(badge=>badge.earned).length
+  $('achievement-count').textContent=earned+' of '+badges.length+' earned'
+  const streak=dayStreak(eligibleDays(records),today)
+  $('achievement-streak').textContent='Current streak · '+streak+(streak===1?' day':' days')
+  $('achievement-beta').textContent=BETA&&!BETA_ACHIEVEMENTS
+    ? 'Achievement progress begins after Beta.'
+    : 'Finish a daily farm to earn badges. Practice doesn’t count.'
+  const next=badges.filter(b=>!b.earned)
+    .sort((a,b)=>b.count/b.goal-a.count/a.goal || a.goal-b.goal).slice(0,2)
+  $('next-up').hidden=!next.length
+  $('next-badges').replaceChildren()
+  for (const badge of next) {
+    const link=element('button')
+    link.append(achievementArt(badge),element('span',badge.name),element('strong',badge.count+'/'+badge.goal))
+    link.addEventListener('click',()=>{
+      const row=$('badge-'+badge.id)
+      row.focus({preventScroll:true})
+      row.scrollIntoView({block:'center'})
+    })
+    $('next-badges').append(link)
+  }
   const groups=new Map()
   for (const badge of badges) {
     if (!groups.has(badge.category)) {
       const group=element('section')
       const list=element('ul',undefined,'achievement-grid')
-      group.append(element('h3',badge.category),list)
+      group.append(element('h3',badge.category))
+      if (badge.category==='Strategy') group.append(element('p','Each badge tracks your best effort on one finished farm.'))
+      if (badge.category==='Streak') group.append(element('p','Progress shows your longest streak.'))
+      group.append(list)
       groups.set(badge.category,list)
     }
     const row=element('li',undefined,badge.earned?'badge-earned':'badge-locked')
+    row.id='badge-'+badge.id
+    row.tabIndex=-1
     const text=element('div')
     text.append(element('strong',badge.name),element('p',badge.description))
-    const progress=element('span',badge.earned?'Earned':badge.count+'/'+badge.goal,'badge-progress')
-    progress.setAttribute('aria-label',badge.earned?'Earned':badge.count+' of '+badge.goal)
+    const progress=element('span',badge.earned?'✓ Earned':badge.count+'/'+badge.goal,'badge-progress')
+    progress.setAttribute('aria-label',badge.earned?'✓ Earned':badge.count+' of '+badge.goal)
+    if (!badge.earned && badge.goal>1) {
+      const meter=element('progress')
+      meter.max=badge.goal
+      meter.value=badge.count
+      meter.setAttribute('aria-label',badge.name)
+      text.append(meter)
+    }
     row.append(achievementArt(badge),text,progress)
     groups.get(badge.category).append(row)
   }
   $('achievement-groups').replaceChildren(...Array.from(groups.values(),list=>list.parentElement))
   $('achievements').showModal()
+  $('achievements').scrollTop=0
 })
 
 function outcome(unlocked=[]) {
@@ -471,10 +502,12 @@ function outcome(unlocked=[]) {
 $('finish').addEventListener('click',()=>{
   if (run.result||amounts().some(Boolean)) return
   const eligible=!practice&&!review&&(!BETA||BETA_ACHIEVEMENTS)
-  const before=eligible ? new Set(achievementProgress(object(store.read('progress',progress)))
+  const before=eligible ? new Set(achievementProgress(object(store.read('progress',progress)),undefined,calendar)
     .filter(badge=>badge.earned).map(badge=>badge.id)) : null
   run.result=rating(puzzle,score(plot,run.board))
+  if (eligible) run.highlights=farmHighlights(plot,run.board)
   if (!practice&&!review) Object.assign(run.result,{
+    ruleCount,
     beta:BETA, achievementEligible:eligible, ruleCard:puzzle.ruleCard, weekday:new Date(puzzle.date+'T00:00:00Z').getUTCDay(), size:plot.size
   })
   if (practice) $('message').textContent='Practice complete · '+run.result.coins+' coins.'
@@ -489,7 +522,7 @@ $('finish').addEventListener('click',()=>{
   }
   save()
   render()
-  const unlocked=before ? achievementProgress(progress).filter(badge=>badge.earned&&!before.has(badge.id)) : []
+  const unlocked=before ? achievementProgress(progress,undefined,calendar).filter(badge=>badge.earned&&!before.has(badge.id)) : []
   for (const badge of unlocked) track('achievement',{detail:badge.id})
   if (!practice) outcome(unlocked)
 })
@@ -624,6 +657,7 @@ async function load() {
   const response=await fetch(review?'./review.json':'./calendar.json',{cache:'no-cache'})
   if (!response.ok) throw Error('Calendar unavailable')
   const {days}=await response.json()
+  calendar=days
   puzzle=review ? days[review] : puzzleForDay(days,today)
   if (!puzzle) {
     $('availability').textContent='CropWeave Beta opens when its first daily plot is released.'
