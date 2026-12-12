@@ -1,8 +1,8 @@
 # CropWeave Beta
 
-CropWeave publishes one shared puzzle at Pacific midnight, with the same `getPuzzleDate` used by WireWise. Unruled calls the shared helper with its existing browser-local behavior. Lineup is served separately and uses the browser's local date. Pacific time keeps the static release and shared puzzle identical across regions.
+CropWeave selects a puzzle at midnight in `America/Los_Angeles` (PST or PDT). All browsers use the same Pacific date. Lineup uses each browser’s local date. There is no daily publishing job for CropWeave. The scheduled GitHub workflow still serves WireWise.
 
-The fixed launch date is November 26, 2026. The archive has 70 gate-checked dates through February 3, 2027 and 35 same-date reserves. The public build includes the released dates only. The source repository itself contains the full archive.
+The static calendar includes 767 consecutive dates from November 26, 2026 through December 31, 2028. Future puzzles and best-known layouts are intentionally public. A timer switches open tabs at midnight and the game rechecks on focus, visibility changes and page restoration. An unfinished farm stays playable until the player chooses **Play today’s farm**. Reloading opens the current date. Saves remain keyed by puzzle date.
 
 ## Editorial workflow
 
@@ -13,14 +13,14 @@ node apps/cropweave/scripts/swap.mjs YYYY-MM-DD
 npm run build && npm run cropweave:verify
 ```
 
-The review page lists the next 14 dates with playable plots and benchmark metrics. Swaps are allowed only for unpublished dates. The scheduled workflow advances the publication marker in Pacific time and verifies published puzzles against its base commit. Clear a missed release by dispatching **Publish daily puzzles** from GitHub Actions. A clock ahead of the release falls back to the latest available plot. Continue extending the archive before the scheduled dates run out.
+The review page lists 14 dates with playable plots and benchmark metrics. Swaps require a compatible reserve and a future date. Verification protects every date through today against changes from the base commit. Build and deploy once after extending the archive. Extend it before the last date, since the game falls back to the last available farm if the calendar runs out.
 
 ```sh
-node apps/cropweave/scripts/generate.mjs calendar 90 apps/cropweave/content/archive.json
+node apps/cropweave/scripts/generate.mjs calendar 1132 apps/cropweave/content/archive.json
 node apps/cropweave/scripts/generate.mjs balance 2000 apps/cropweave/content/balance.json
 ```
 
-Calendar generation keeps the existing prefix and backtracks among newly generated days. The balance sample uses the weekday templates with staggered unlocks. Contribution means a tile type's average attributed share when it appears on a best layout. Irrigation, protection and pollination are allocated to their sources, and the flower/hive bonus is split between the two cooperating tiles. River coins stay attributed to terrain. The reported layout pattern compares edge and interior occupancy.
+Calendar generation keeps the existing prefix and backtracks among newly generated days. The two-year schedule draws from solver-checked candidates matched to weekdays after the last tile unlock. Each hand is unique. From December 12, 2026 onward, consecutive rules must differ and farms with both flower types must include a Beehive. The balance sample uses the weekday templates with staggered unlocks. Contribution means a tile type's average attributed share when it appears on a best layout. Irrigation, protection and pollination are allocated to their sources, and the flower/hive bonus is split between the two cooperating tiles. River coins stay attributed to terrain. The reported layout pattern compares edge and interior occupancy.
 
 Simulated annealing and a separate beam search estimate benchmarks. Bounded exhaustive search labels a score proven only if it finishes and agrees. The release archive retains the selected benchmark and its alternate layouts. Scoring is frozen per puzzle version. A future tuning pass should add a rules version and use it for unplayed dates, and should keep the old rules in the client. Human difficulty and finish-time calibration continue during Beta.
 

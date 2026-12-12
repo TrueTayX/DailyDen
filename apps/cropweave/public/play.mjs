@@ -1,7 +1,7 @@
 import {drawCard} from './share-card.mjs'
 import {setupTutorial} from './tutorial.mjs'
 import {helperImpact} from './guidance.mjs'
-import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
+import { getPuzzleDate,nextPuzzleMidnight,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
 import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
@@ -24,7 +24,7 @@ const store=gameStorage('cropweave',storage)
 const shared=gameStorage('dailyden',storage)
 let settings=object(shared.read('settings',{}))
 const progress=object(store.read('progress',{}))
-const today=getPuzzleDate()
+let today=getPuzzleDate()
 const review=new URLSearchParams(location.search).get('review')
 const track = cropAnalytics(review)
 if (document.prerendering) document.addEventListener('prerenderingchange', trackVisit, { once: true })
@@ -518,8 +518,9 @@ function outcome(unlocked=[]) {
   const native=typeof navigator.share==='function'
   $('copy-result').hidden=!native
   if (card.hidden) {
+    const source=puzzle
     drawCard(card,puzzle.day,result,rule).then(ok=>{
-      if (!ok) return
+      if (!ok||source!==puzzle) return
       card.setAttribute('aria-label',sharePayload(puzzle,result,rule).text+' · '+result.percent+'% of best')
       card.hidden=false
       $('result-score').hidden=$('result-meta').hidden=true
@@ -679,16 +680,9 @@ const tour=setupTutorial(store)
 $('tour-again').addEventListener('click',()=>{close('help');tour()})
 $('reset-tips').addEventListener('click',()=>{close('settings');tour()})
 
-async function load() {
-  const response=await fetch(review?'./review.json':'./calendar.json',{cache:'no-cache'})
-  if (!response.ok) throw Error('Calendar unavailable')
-  const {days}=await response.json()
-  calendar=days
-  puzzle=review ? days[review] : puzzleForDay(days,today)
-  if (!puzzle) {
-    $('availability').textContent='CropWeave Beta opens when its first daily plot is released.'
-    return
-  }
+function startFarm(next) {
+  puzzle=next
+  Object.assign(progress,object(store.read('progress',{})))
   plot=compile(puzzle)
   official=hydrate(review?null:progress[puzzle.date])
   if (official.result) track('reopen', { puzzle: puzzle.date })
@@ -703,13 +697,60 @@ async function load() {
   $('puzzle-id').textContent='#'+puzzle.day
   $('date').textContent=new Date(puzzle.date+'T12:00:00Z').toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})
   createUI()
-  render()
+  resetBoard()
   $('availability').hidden=true
   $('farm').hidden=false
   if (!review&&!store.read('tour',false)) tour()
+}
+
+function switchDay() {
+  const next=calendar[getPuzzleDate()]
+  if (!next||next.date===puzzle?.date) return
+  events?.flush()
+  clearTimeout(hold)
+  skipClick=practice=false
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close()
+  for (const id of ['board','tray','roster','help-targets','milestones','desktop-scores','mobile-scores']) $(id).replaceChildren()
+  cells.length=trayButtons.length=scoreButtons.length=0
+  $('new-day').hidden=$('share-card').hidden=$('save-card').hidden=true
+  $('result-score').hidden=$('result-meta').hidden=false
+  today=next.date
+  track('visit')
+  startFarm(next)
+}
+$('play-today').addEventListener('click',switchDay)
+
+let midnightTimer
+function checkDay() {
+  clearTimeout(midnightTimer)
+  const now=new Date()
+  today=getPuzzleDate(now)
+  midnightTimer=setTimeout(checkDay,nextPuzzleMidnight(now)-now.getTime())
+  if (!calendar[today]||today===puzzle?.date) return
+  // Don't replace an unfinished board while the player is arranging it.
+  if (!$('new-day').hidden) return
+  if (run?.started&&!run.result) $('new-day').hidden=false
+  else switchDay()
+}
+
+async function load() {
+  const response=await fetch(review?'./review.json':'./calendar.json',{cache:'no-cache'})
+  if (!response.ok) throw Error('Calendar unavailable')
+  const {days}=await response.json()
+  calendar=days
+  today=getPuzzleDate()
+  const next=review ? days[review] : puzzleForDay(days,today)
+  if (next) startFarm(next)
+  else $('availability').textContent='CropWeave Beta opens when its first daily plot is released.'
+  if (!review) {
+    checkDay()
+    window.addEventListener('pageshow',checkDay)
+    window.addEventListener('focus',checkDay)
+    document.addEventListener('visibilitychange',()=>{if (!document.hidden) checkDay()})
+  }
   window.addEventListener('pagehide',()=>{
-    if (!review&&!official.result&&official.started) events.event('puzzle_abandoned')
-    events.flush()
+    if (official&&!review&&!official.result&&official.started) events.event('puzzle_abandoned')
+    events?.flush()
   })
 }
 load().catch(()=>{$('availability').textContent='The daily plot couldn’t load. Refresh to try again.'})

@@ -53,13 +53,16 @@ function weight(tile,deck,card) {
   return w
 }
 
-export function candidate(day,seed,prior=[],locked=null) {
+export function candidate(day,seed,prior=[],locked=null,replayDraws=false) {
   const date=dateFor(day), [size,length,min,max,minMods,maxMods,maxKinds]=dayTemplate(date)
   const random=rng(seed), previous=prior.at(-1), required=requiredDayTiles(day)
   const eligible=v.tiles.filter(t=>t.unlock<=day)
   const cards=Object.keys(v.cards).filter(card=>prior.slice(-13).filter(p=>p.ruleCard===card).length<2&&
     (!v.cards[card].needs||eligible.some(tile=>tile.id===v.cards[card].needs)))
   if (!cards.length) return null
+  // A scheduled puzzle may move to another matching weekday. Reproduce
+  // its original hand even when the preceding deck or card pool changed.
+  if (locked && replayDraws) { random(); random(); random() }
   const deck=locked?.deck??choose(decks.filter(d=>d!==previous?.deck),random)
   const shape=locked?.plot.shape??choose(shapes.filter(s=>s!==previous?.plot.shape),random)
   const ruleCard=locked?.ruleCard??choose(cards,random)
@@ -193,13 +196,20 @@ export function judge(p) {
     alternatives:solution.top.slice(1).map(x=>({score:x.score,layout:x.layout})),stars:thresholds(best.score),metrics}
 }
 
+export const handKey=p=>JSON.stringify(Object.entries(p.hand).sort())
 export function validateSequence(calendar) {
-  const keys=new Set()
+  const keys=new Set(),hands=new Set()
   for (const [i,p] of calendar.entries()) {
     if (p.day!==i+1||p.date!==dateFor(i+1)||!tileRules(p)||keys.has(signature(p))) return false
     const previous=calendar[i-1]
+    // Keep the original beta sequence intact through Dec 11, including
+    // its repeated Crow Day and the farm with both flowers but no Hive.
+    if (p.date>'2026-12-11' && (previous?.ruleCard===p.ruleCard ||
+        (p.hand.sunflower && p.hand.lavender && !p.hand.beehive))) return false
     if (previous?.deck===p.deck||previous?.plot.shape===p.plot.shape||
         calendar.slice(Math.max(0,i-13),i).filter(day=>day.ruleCard===p.ruleCard).length>=2) return false
+    if (hands.has(handKey(p))) return false
+    hands.add(handKey(p))
     keys.add(signature(p))
   }
   return true

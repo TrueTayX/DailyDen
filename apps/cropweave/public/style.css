@@ -513,3 +513,6 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   #share-card,.share-actions,#outcome .dialog-actions {margin-top:8px}
   #outcome .dialog-actions {padding-top:8px}
 }
+
+#new-day {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:.9rem}
+#play-today {flex-shrink:0;max-width:50%}
