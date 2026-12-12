@@ -4,6 +4,20 @@ export function getPuzzleDate(now = new Date(), timeZone = PUZZLE_TIME_ZONE) {
   return dayKey(now, timeZone ?? undefined)
 }
 
+// Find the next calendar boundary in the puzzle zone. A local day can be
+// 23 or 25 hours long. Search whole minutes to avoid depending on device time.
+export function nextPuzzleMidnight(now = new Date(), timeZone = PUZZLE_TIME_ZONE) {
+  const key = getPuzzleDate(now, timeZone)
+  let low = Math.floor(now.getTime() / 60000)
+  let high = low + 26 * 60
+  while (high - low > 1) {
+    const mid = Math.floor((high + low) / 2)
+    if (getPuzzleDate(new Date(mid * 60000), timeZone) === key) low = mid
+    else high = mid
+  }
+  return high * 60000
+}
+
 export function dayKey(date, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',

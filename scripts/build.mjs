@@ -24,11 +24,9 @@ try {
   await writeFile(join(staging, WIREWISE, 'calendar.json'), JSON.stringify(publicCalendar(archive, through)) + '\n')
   const crop = join(root, 'apps/cropweave')
   const cropArchive = JSON.parse(await readFile(join(crop, 'content/archive.json'), 'utf8'))
-  const cropThrough = (await readFile(join(crop, 'content/published-through.txt'), 'utf8')).trim()
-  if (!cropArchive.calendar.some(day => day.date === cropThrough)) throw new Error('Invalid CropWeave release date')
   const cropOutput = join(staging, 'cropweave')
   await cp(join(crop, 'public'), cropOutput, { recursive: true })
-  await writeFile(join(cropOutput, 'calendar.json'), JSON.stringify(cropCalendar(cropArchive, cropThrough)) + '\n')
+  await writeFile(join(cropOutput, 'calendar.json'), JSON.stringify(cropCalendar(cropArchive)) + '\n')
   if (process.argv.includes('--cropweave-analytics')) {
     const cropIndex = join(cropOutput, 'index.html')
     const html = await readFile(cropIndex, 'utf8')

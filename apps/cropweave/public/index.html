@@ -41,6 +41,10 @@
   </header>
   <main>
     <p id="availability" class="waiting" role="status">Loading today’s plot…</p>
+    <div id="new-day" role="status" hidden>
+      <span>A new farm is ready. You can finish this one first.</span>
+      <button type="button" id="play-today">Play today’s farm</button>
+    </div>
     <section id="farm" class="farm" aria-label="Daily farm puzzle" hidden>
       <div class="plot-area">
         <div class="plot-heading"><h2>Today’s plot</h2><div class="day"><span id="date"></span><b id="puzzle-id"></b></div></div>

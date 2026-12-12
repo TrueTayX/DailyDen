@@ -1,5 +1,5 @@
 import {readFileSync,writeFileSync,renameSync} from 'node:fs'
-import {candidate,dateFor,judge,signature,validateSequence} from './calendar.mjs'
+import {candidate,dateFor,judge,handKey,signature,validateSequence} from './calendar.mjs'
 import {estimate} from './solver.mjs'
 import {contributions} from '../public/engine.mjs'
 import {versions,RULES_VERSION} from '../public/config.mjs'
@@ -59,7 +59,8 @@ if (mode==='balance') {
     const budget=i+140
     for (;i<budget&&!chosen;i++) {
       const p=candidate(day,seedFor(day,i),calendar)
-      if (!p||seen.has(signature(p))) continue
+      if (!p||seen.has(signature(p))||calendar.some(day=>handKey(day)===handKey(p))||p.ruleCard===calendar.at(-1)?.ruleCard||
+          (p.hand.sunflower&&p.hand.lavender&&!p.hand.beehive)) continue
       chosen=judge(p)
     }
     attempts.set(day,i)
@@ -75,12 +76,12 @@ if (mode==='balance') {
     console.log(`${chosen.date} #${day} ${chosen.ruleCard} ${chosen.deck} ${chosen.bestKnown.score}`)
     write(archive)
   }
-  for (const p of calendar) {
-    if (reserves.length>=Math.ceil(count*.5)) break
+  for (const p of calendar.slice(floor)) {
+    if ((p.day-floor)%2===0) continue
     if (reserves.some(x=>x.date===p.date)) continue
     for (let i=0;i<70;i++) {
       const reserve=candidate(p.day,seedFor(p.day,i,230021),calendar.slice(0,p.day-1),p)
-      if (!reserve||seen.has(signature(reserve))) continue
+      if (!reserve||seen.has(signature(reserve))||(reserve.hand.sunflower&&reserve.hand.lavender&&!reserve.hand.beehive)) continue
       const judged=judge(reserve)
       if (!judged) continue
       reserves.push(judged)

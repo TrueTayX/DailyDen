@@ -1,3 +1,4 @@
+import {getPuzzleDate} from '../../../packages/game/daily.mjs'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
@@ -10,22 +11,23 @@ const load = async name=>JSON.parse(await readFile(new URL(name,import.meta.url)
 const archive=await load('../content/archive.json')
 const balance=await load('../content/balance.json')
 const released=await load('../../../dist/cropweave/calendar.json')
-const through=(await readFile(new URL('../content/published-through.txt',import.meta.url),'utf8')).trim()
-assert.ok(archive.calendar.length>=60)
-assert.ok(archive.reserves.length>=Math.ceil(archive.calendar.length*.5))
+const today=getPuzzleDate()
+assert.ok(archive.calendar.at(-1).date>='2028-12-31','Calendar must cover all of 2028')
 assert.ok(balance.samples>=2000)
 assert.ok(Object.values(balance.tiles).every(tile=>!tile.flag), 'Tile balance has unresolved flags')
 assert.ok(validateSequence(archive.calendar))
-assert.deepEqual(released,publicCalendar(archive,through))
+assert.deepEqual(released,publicCalendar(archive))
 const keys=new Set()
 for (const p of [...archive.calendar,...archive.reserves]) {
   const plot=compile(p), best=p.bestKnown.score, key=signature(p)
   assert.ok(!keys.has(key))
   keys.add(key)
   assert.ok(tileRules(p),p.date)
-  const prior=archive.calendar.slice(0,p.day-1)
-  const versions=[candidate(p.day,p.seed,prior),candidate(p.day,p.seed,prior,p)].filter(Boolean)
-  assert.ok(versions.some(v=>signature(v)===key),p.date+' could not be regenerated')
+  // Locked reserve draws and random deck/shape/card draws use different RNG offsets.
+  assert.ok([false,true].some(draws=>{
+    const replay=candidate(p.day,p.seed,[],p,draws)
+    return replay && signature(replay)===key
+  }),p.date+' could not be regenerated')
   assert.ok(validLayout(plot,p.bestKnown.layout))
   assert.equal(score(plot,p.bestKnown.layout),best)
   assert.deepEqual(p.stars,thresholds(best))
@@ -52,6 +54,7 @@ if (/^[a-f0-9]{40}$/.test(base??'')&&!/^0+$/.test(base)) {
   const before=spawnSync('git',['show',base+':dist/cropweave/calendar.json'],{encoding:'utf8',maxBuffer:16*1024*1024})
   if (before.status===0) {
     for (const [date,puzzle] of Object.entries(JSON.parse(before.stdout).days)) {
+      if (date>today) continue
       assert.deepEqual(released.days[date],puzzle,'Published CropWeave puzzle changed or was removed on '+date)
     }
   }

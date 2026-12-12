@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {compile,score,thresholds,rating,legal,validLayout,contributions,VOID,ROCK,WATER,EMPTY} from '../public/engine.mjs'
 import {puzzleForDay,sharePayload,shareText,summarized} from '../public/daily.mjs'
-import {getPuzzleDate,gameStorage} from '../../../packages/game/daily.mjs'
+import {getPuzzleDate,nextPuzzleMidnight,gameStorage} from '../../../packages/game/daily.mjs'
 import {anneal,beam,prove,rng} from '../scripts/solver.mjs'
 import {audit,candidate,ruleMatters,validateSequence} from '../scripts/calendar.mjs'
 import {publicCalendar} from '../scripts/publication.mjs'
@@ -126,9 +126,10 @@ test('Pacific dates across both daylight-saving changes and missing files',()=>{
   assert.equal(puzzleForDay(days,'2027-03-15').id,14)
   assert.equal(puzzleForDay(days,'2027-03-17').id,16)
   const archive={calendar:[{date:'2027-03-14',metrics:{},alternatives:['reserved']},{date:'2027-03-16',metrics:{}}]}
-  const release=publicCalendar(archive,'2027-03-14')
-  assert.deepEqual(Object.keys(release.days),['2027-03-14'])
-  assert.doesNotMatch(JSON.stringify(release),/reserved|2027-03-16/)
+  const release=publicCalendar(archive)
+  assert.deepEqual(Object.keys(release.days),['2027-03-14','2027-03-16'])
+  assert.doesNotMatch(JSON.stringify(release),/reserved/)
+  assert.equal(release.publishedThrough,'2027-03-16')
   assert.ok(validateSequence([]))
 })
 
@@ -172,4 +173,13 @@ test('rule and contribution gates reject unused scoring effects',()=>{
   solution.top[0].score=3
   solution.first[0].score=3
   assert.equal(audit(withWell,solution,true).gates.contributed,true)
+})
+
+test('overnight tabs wake at Pacific midnight on short and long days',()=>{
+  for (const [now,next] of [
+    ['2026-12-12T07:59:59.999Z','2026-12-12T08:00:00Z'],
+    ['2027-03-14T08:00:00Z','2027-03-15T07:00:00Z'],
+    ['2027-11-07T07:00:00Z','2027-11-08T08:00:00Z'],
+    ['2028-02-29T08:01:00Z','2028-03-01T08:00:00Z']
+  ]) assert.equal(nextPuzzleMidnight(new Date(now)),Date.parse(next))
 })
