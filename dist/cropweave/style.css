@@ -469,3 +469,26 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   .achievement-grid p {font-size:.8rem}
   .badge-progress {font-size:.75rem}
 }
+
+#help {font-size:.94rem;line-height:1.42;overscroll-behavior:contain}
+#help header {position:sticky;top:-20px;background:var(--panel);padding-block:5px}
+.help-goal {margin-top:8px;background:var(--forest);color:#fffdf1;padding:12px 14px;border-radius:11px}
+.help-goal strong,#help h3 {font:700 1.1rem Georgia,serif}
+.help-goal p {margin-top:4px}
+#help-targets {display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;margin-top:9px;font-weight:750}
+#help-targets b {color:var(--gold)}
+.help-steps {padding-left:1.45em;margin:14px 0 4px}
+.help-steps li {margin:8px 0;padding-left:3px}
+.help-steps li::marker {font-weight:800;color:var(--accent)}
+#tour-again {width:100%;background:#fff3d1;border-color:#c6a969}
+#help h3 {margin:18px 0 0;color:var(--forest)}
+#help summary {cursor:pointer;font-weight:700;padding-block:12px}
+#help details {margin-top:8px;border-block:1px solid var(--line)}
+#help details p {margin:0 0 12px}
+#help .roster {margin-top:8px}
+#help .roster img {flex:none}
+@media(max-width:410px) {
+  #help {padding:12px;font-size:.9rem}
+  #help header {top:-12px}
+  .help-goal {padding:10px}
+}

@@ -227,7 +227,14 @@ function createUI() {
     $('tray').append(button)
     trayButtons.push({button,count,type})
   }
-  for (const threshold of puzzle.stars) {
+  for (const [i,threshold] of puzzle.stars.entries()) {
+    const target=element('span')
+    target.setAttribute('role','img')
+    const stars=element('b','★'.repeat(i+1))
+    stars.setAttribute('aria-hidden','true')
+    target.setAttribute('aria-label',threshold+' coins for '+(i+1)+(i?' stars':' star'))
+    target.append(stars,' '+threshold)
+    $('help-targets').append(target)
     const tick=element('i')
     tick.style.left=(threshold/puzzle.bestKnown.score*100)+'%'
     $('milestones').append(tick)

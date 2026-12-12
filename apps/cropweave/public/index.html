@@ -77,14 +77,29 @@
 
   <dialog id="help" aria-labelledby="help-title">
     <header><h2 id="help-title">How to play</h2><form method="dialog"><button>Close</button></form></header>
-    <p>Choose a tile, then an empty square. Arrange every tile and finish your farm to lock in the score. Tap a placed tile to return it to your hand, or use Undo to reverse your last move. Locked tiles stay in place.</p>
-    <p>Neighbors share a side. Some tiles also score diagonally or along a line. Hover over, focus, or hold a placed tile to see its bonuses.</p>
+    <div class="help-goal">
+      <strong>Earn as many coins as you can.</strong>
+      <p>Arrange crops, animals and helpers for bonuses. Reach these coin targets to earn stars.</p>
+      <div id="help-targets" role="group" aria-label="Today’s coin targets"></div>
+    </div>
+    <ol class="help-steps">
+      <li><strong>Check today’s rule.</strong> It can change how tiles score.</li>
+      <li><strong>Place a tile.</strong> Choose one from your hand, then tap an empty square. Try placing a Well beside a crop to water it.</li>
+      <li><strong>Try a new layout.</strong> Tap a tile to pick it up, then tap another square. Move tiles as often as you like or use Undo. Locked tiles stay put.</li>
+      <li><strong>Finish your farm.</strong> Use every tile in your hand. Empty squares are fine. When you’re happy with your score, choose <strong>Finish farm</strong> to lock it in for the day.</li>
+    </ol>
     <button id="tour-again" type="button">Try the practice patch</button>
-    <h3>Which bonuses add up?</h3>
-    <p><strong>Once per crop</strong> · Water from a Well, Pond or river counts once. Extra Scarecrows and Beehives cannot repeat protection or pollination either. A crop can earn all three different bonuses together.</p>
-    <p><strong>Every match counts</strong> · Each Barn scores independently, even for the same crop. Each neighboring Wheat and each flower beside a Beehive also counts.</p>
-    <p>Hover over or hold a helper to see what it adds to the farm. Solid outlines mark tiles it helps. Dashed outlines mark crops already receiving that bonus. Select a scoring category to highlight its points.</p>
-    <p>Use arrow keys to move around the plot and Enter to place or remove a tile. When Hold to preview is enabled, press P on a legal square for a preview.</p>
+    <h3>How bonuses work</h3>
+    <p><strong>Neighbors share a side.</strong> Some tiles reach farther. A Scarecrow protects all eight surrounding squares, including diagonals.</p>
+    <p><strong>Combine different bonuses.</strong> Each crop can get water, protection and pollination once each. A second Well adds nothing to a crop already watered by a Well, Pond or river.</p>
+    <p><strong>Some bonuses repeat.</strong> Two Barns can both score for the same crop. Wheat scores for each neighboring Wheat, and a Beehive scores for each neighboring flower.</p>
+    <h3>Check your score</h3>
+    <p>Hover over or press and hold a tile to inspect it. A solid outline shows where a helper adds points. A dashed outline shows crops already getting that bonus. Select a scoring category to highlight its points.</p>
+    <p>Match or beat today’s best-known score to earn a <strong>Golden farm</strong>.</p>
+    <details><summary>Keyboard controls</summary>
+      <p>Use the arrow keys to move around the plot and Enter to place or pick up a tile. With hold-to-preview enabled, press P to preview a move on an empty square.</p>
+    </details>
+    <h3>Tile guide</h3>
     <ul id="roster" class="roster"></ul>
   </dialog>
   <dialog id="settings" aria-labelledby="settings-title">
