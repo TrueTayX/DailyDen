@@ -105,10 +105,10 @@ test('strict star thresholds and spoiler-free sharing',()=>{
   const native=sharePayload(p,data,'Dry Season')
   assert.deepEqual(native,{
     title:'CropWeave',
-    text:'I scored 54 coins on CropWeave #12. Can you beat my score?\n★★☆ · 89% of best · Dry Season',
+    text:'🌾 CropWeave #12 · Dry Season\n★★☆  54 coins · 89% of best\nCan you beat my score?',
     url:'https://dailyden.games/cropweave/?ref=share'
   })
-  assert.equal(share,'I scored 54 coins on CropWeave #12. Can you beat my score?\n★★☆ · 89% of best · Dry Season\nhttps://dailyden.games/cropweave/?ref=share')
+  assert.equal(share,'🌾 CropWeave #12 · Dry Season\n★★☆  54 coins · 89% of best\nCan you beat my score?\nhttps://dailyden.games/cropweave/?ref=share')
   assert.doesNotMatch(share,/SECRET|layout|board|placement|moves/i)
   assert.equal(rating(p,62).golden,true)
 })

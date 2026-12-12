@@ -1,3 +1,4 @@
+import {drawCard} from './share-card.mjs'
 import {setupTutorial} from './tutorial.mjs'
 import {helperImpact} from './guidance.mjs'
 import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
@@ -511,6 +512,22 @@ function outcome(unlocked=[]) {
   if (!result) return
   $('result-score').textContent=result.coins+' coins · '+starText(result.stars)
   $('result-meta').textContent=result.percent+'% of best · '+plot.config.cards[puzzle.ruleCard].name+(result.golden?' · Golden farm':'')
+  const rule=plot.config.cards[puzzle.ruleCard].name
+  const card=$('share-card')
+  const save=$('save-card')
+  const native=typeof navigator.share==='function'
+  $('copy-result').hidden=!native
+  if (card.hidden) {
+    drawCard(card,puzzle.day,result,rule).then(ok=>{
+      if (!ok) return
+      card.setAttribute('aria-label',sharePayload(puzzle,result,rule).text+' · '+result.percent+'% of best')
+      card.hidden=false
+      $('result-score').hidden=$('result-meta').hidden=true
+      save.href=card.toDataURL('image/png')
+      save.download='CropWeave-'+puzzle.day+'.png'
+      save.hidden=false
+    }).catch(()=>{}) // Text sharing remains available if artwork cannot be rendered.
+  }
   $('feedback').href='mailto:feedback@dailyden.games?subject='+encodeURIComponent('CropWeave Beta feedback '+puzzle.id+' · rules '+puzzle.rulesVersion)+
     '&body='+encodeURIComponent('Puzzle '+puzzle.id+' ('+puzzle.date+')\nRules '+puzzle.rulesVersion+' · Generator '+puzzle.generator+'\n\n')
   const notice=$('new-achievements')
@@ -520,7 +537,7 @@ function outcome(unlocked=[]) {
     notice.append(achievementArt(unlocked[0]),element('p',
       'Achievement'+(unlocked.length===1?'':'s')+' earned · '+unlocked.map(badge=>badge.name).join(', ')))
   }
-  $('copied').textContent=''
+  shareStatus('')
   $('share-fallback').hidden=true
   $('outcome').showModal()
 }
@@ -552,29 +569,37 @@ $('finish').addEventListener('click',()=>{
   if (!practice) outcome(unlocked)
 })
 $('results').addEventListener('click',()=>outcome())
-$('share').addEventListener('click',async()=>{
+$('share').addEventListener('click',()=>sendResult(true))
+$('copy-result').addEventListener('click',()=>sendResult(false))
+let statusTimer
+function shareStatus(message) {
+  clearTimeout(statusTimer)
+  $('copied').textContent=message
+  if (message) statusTimer=setTimeout(()=>shareStatus(''),3000)
+}
+async function sendResult(native) {
   if (!official?.result) return
-  const button=$('share')
+  const button=native?$('share'):$('copy-result')
   const status=$('copied')
   const fallback=$('share-fallback')
   const rule=plot.config.cards[puzzle.ruleCard].name
   const payload=sharePayload(puzzle,official.result,rule)
   button.disabled=true
-  status.textContent=''
+  shareStatus('')
   fallback.hidden=true
   if (!review) events.event('share_clicked')
   track('share_attempt')
   try {
     try {
-      if (typeof navigator.share==='function' && (typeof navigator.canShare!=='function'||navigator.canShare(payload))) {
+      if (native && typeof navigator.share==='function' && (typeof navigator.canShare!=='function'||navigator.canShare(payload))) {
         await navigator.share(payload)
         track('share_success')
-        status.textContent='Result shared.'
+        shareStatus('Result shared.')
         return
       }
     } catch (error) {
       if (error?.name==='AbortError') {
-        status.textContent='Sharing canceled.'
+        shareStatus('Sharing canceled.')
         return
       }
     }
@@ -582,7 +607,7 @@ $('share').addEventListener('click',async()=>{
     const text=shareText(puzzle,official.result,rule)
     if (await copyText(text)) {
       track('share_success')
-      status.textContent='Spoiler-free result copied.'
+      shareStatus('Result copied!')
       return
     }
     track('share_failure')
@@ -594,7 +619,7 @@ $('share').addEventListener('click',async()=>{
   } finally {
     button.disabled=false
   }
-})
+}
 $('practice').addEventListener('click',()=>{
   close('outcome')
   practice=true

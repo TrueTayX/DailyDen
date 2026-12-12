@@ -494,3 +494,22 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   #help header {top:-12px}
   .help-goal {padding:10px}
 }
+
+#share-card {display:block;width:100%;height:auto;border-radius:12px;margin-top:12px}
+.share-actions {display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}
+.share-actions>* {flex:1 1 auto;padding:6px;font-size:.93rem}
+.share-actions a {display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:9px;font-weight:700;text-decoration:none}
+.share-actions a:hover {background:#eef0ce}
+#copied {font-size:.87rem;text-align:center;color:var(--muted)}
+#outcome .dialog-actions {border-top:1px solid var(--line);padding-top:12px}
+#outcome .dialog-actions button {flex:1 1 auto;font-size:.89rem}
+#outcome .result-links {justify-content:center;font-size:.84rem}
+#copied:empty {margin:0}
+@media(max-width:480px) {
+  #outcome {padding:12px}
+  #outcome button span {display:none}
+  #outcome .result-links {gap:2px;margin-top:4px}
+  #outcome .result-links a {padding-inline:5px}
+  #share-card,.share-actions,#outcome .dialog-actions {margin-top:8px}
+  #outcome .dialog-actions {padding-top:8px}
+}

@@ -8,11 +8,15 @@ export function puzzleForDay(days,date) {
 
 export const starText = stars => '★'.repeat(stars)+'☆'.repeat(3-stars)
 
+export const coinText = result => result.coins+(result.coins===1?' coin':' coins')
+export const challenge = result => result.golden?'Can you match my harvest?':'Can you beat my score?'
+
 export function sharePayload(puzzle,result,rule) {
   return {
     title: GAME_NAME,
-    text: `I scored ${result.coins} ${result.coins===1?'coin':'coins'} on ${GAME_NAME} #${puzzle.day}. Can you beat my score?\n`+
-      `${starText(result.stars)} · ${result.percent}% of best · ${rule}`,
+    text: `🌾 ${GAME_NAME} #${puzzle.day} · ${rule}\n`+
+      `${starText(result.stars)}  ${coinText(result)} · ${result.golden?'Golden farm':result.percent+'% of best'}\n`+
+      challenge(result),
     url: GAME_URL+'/?ref=share'
   }
 }
