@@ -200,9 +200,36 @@ h2 {font:700 clamp(1.15rem,2vw,1.45rem)/1.1 Georgia,serif;letter-spacing:-.025em
 .beta-note,#message {margin:0;font-size:.76rem}
 dialog {border-radius:16px;padding:20px;box-shadow:0 15px 75px #102e2855}
 dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
-#tutorial {max-width:410px}
-.tour-scene {height:105px;background:#efe6ce url('./art/countryside.webp') center 64%/cover;border-radius:9px;display:flex;align-items:flex-end;padding:5px 16px;margin-bottom:12px}
-.tour-scene img {width:78px;height:78px;object-fit:contain;background:#fff9e6;border:2px solid #fffcf3;border-radius:12px;box-shadow:0 2px 5px #3336}
+#tutorial {width:min(100% - 16px,404px);padding:14px 18px;border-top:6px solid var(--forest)}
+.tour-meta {display:flex;align-items:center;justify-content:space-between;background:var(--forest);color:#fffaf0;border-radius:9px;padding:8px 12px;margin-top:8px}
+#tour-score {color:var(--gold)}
+#tour-text,#tour-task {font-size:.93rem}
+#tour-text {min-height:4.05em}
+#tour-task {font-weight:750;color:var(--accent)}
+#tour-board {--size:3;width:clamp(166px,29svh,232px);padding:6px;margin:12px auto}
+#tour-total {text-align:center;font-size:.82rem;padding:7px;background:#edf1d9;border-radius:8px}
+#tour-hand {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#tour-hand .tile {max-width:none;min-height:58px}
+#tour-hand img {width:36px;height:36px}
+#tutorial .tile:disabled {opacity:.58}
+#tour-board button {opacity:1;cursor:default}
+#tour-board button:enabled,#tour-hand button:enabled {outline:3px solid #ac451c;outline-offset:-2px;cursor:pointer}
+#tour-board button:enabled {font:700 2rem Georgia,serif;color:#853014;background:#fff4bc}
+#tutorial button:focus-visible {box-shadow:0 0 0 3px white,0 0 0 5px var(--forest)}
+#tutorial .dialog-actions {justify-content:space-between}
+#tutorial .primary {flex:1}
+.cell.helped {outline:3px solid #20563f;outline-offset:-3px}
+.cell.overlap {outline:3px dashed #933d15;outline-offset:-3px}
+.diagram.long-range .affects {font:700 12px/9px sans-serif}
+.long-range span:nth-child(2).affects::before {content:"↑"}
+.long-range span:nth-child(4).affects::before {content:"←"}
+.long-range span:nth-child(6).affects::before {content:"→"}
+.long-range span:nth-child(8).affects::before {content:"↓"}
+@media(max-width:360px),(max-height:660px) {
+  #tutorial {padding:8px 10px}
+  #tour-hand small {font-size:.62rem}
+  #tour-text,#tour-task {font-size:.85rem;margin-top:5px}
+}
 .roster img {image-rendering:auto;object-fit:contain;width:44px;height:44px}
 #outcome {border-top:8px solid var(--forest)}
 @media(min-width:1040px) {

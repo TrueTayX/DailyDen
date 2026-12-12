@@ -1,3 +1,5 @@
+import {setupTutorial} from './tutorial.mjs'
+import {helperImpact} from './guidance.mjs'
 import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
 import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
@@ -92,18 +94,30 @@ function diagram(type) {
   const positions=relation==='area'||relation==='variety'&&plot.config.tiles[type].id==='market-stall'?[...side,...diagonal]:
     relation==='diagonal'?diagonal:relation==='line'&&plot.config.tiles[type]?.id==='corn'?[3,5]:
     ['line','variety','adjacent'].includes(relation)?side:[]
+  $('diagram').classList.toggle('long-range',relation==='line')
   $('diagram').replaceChildren(...Array.from({length:9},(_,i)=>element('span','',i===4?'center':positions.includes(i)?'affects':'')))
 }
+let placed=null
 function updateTip() {
   const active=[hovered,focused].find(tile=>tile?.dataset.type!==undefined||run.board[targetIndex(tile)]>=0)
-  const index=inspected??targetIndex(active)
+  const index=inspected??(active?targetIndex(active):placed)
   const cell=details.tiles[index]
+  const impact=cell&&helperImpact(plot,run.board,index,details)
+  for (const node of cells) node.classList.remove('helped','overlap')
+  if (impact && category===null) {
+    for (const i of impact.targets) cells[i].classList.add('helped')
+    for (const i of impact.overlap) cells[i].classList.add('overlap')
+  }
   const type=cell ? run.board[index] : (active?.dataset.type!==undefined ? Number(active.dataset.type) : selected??recent)
   const visible=Number.isInteger(type)&&type>=0
-  $('tip-name').textContent=visible?plot.config.tiles[type].name+(cell?' · '+cell.total+' coins':''):'Piece scoring'
-  $('tip-text').textContent=cell ? (cell.parts.flatMap((n,i)=>n?[n+' '+categories[i].name.toLowerCase()]:[]).join(' · ')||'No coins from this position.') :
+  const points=impact?impact.coins:cell?.total
+  const value=cell?' · '+(impact?'+':'')+points+(points===1?' coin':' coins')+(impact?' for the farm':''):''
+  $('tip-name').textContent=visible?plot.config.tiles[type].name+value:'Piece scoring'
+  $('tip-text').setAttribute('aria-live',inspected!==null||index===placed&&cell?'polite':'off')
+  $('tip-text').textContent=impact?impact.text:cell ?
+    (cell.parts.flatMap((n,i)=>n?[n+' '+categories[i].name.toLowerCase()]:[]).join(' · ')||
+      (plot.values.crow&&plot.config.tiles[type].group==='crop'?'Needs a Scarecrow for base coins.':'No coins from this position.')) :
     visible ? tipFor(type) : 'Choose a tile to see how it scores.'
-  $('tip-text').setAttribute('aria-live',inspected!==null||(!hovered&&cell)?'polite':'off')
   diagram(visible?type:null)
   if (visible&&!practice&&!review) events.event('tip_shown',{tile:plot.config.tiles[type].id})
 }
@@ -175,6 +189,7 @@ function drawCell(node,board,i,scoreData,earlier=null,interactive=true) {
   if (prediction?.index===i) node.append(mark((prediction.coins>=0?'+':'')+prediction.coins+' coins','prediction'))
 }
 function setCategory(next) {
+  placed=inspected=null
   category=category===next?null:next
   render()
   if ($('score-detail').open) close('score-detail')
@@ -201,6 +216,7 @@ function createUI() {
     button.setAttribute('aria-description',tipFor(type))
     button.addEventListener('click',()=>{
       if (run.result||!amounts()[type]) return
+      placed=null
       selected=selected===type?null:type
       recent=type
       inspected=null
@@ -294,7 +310,7 @@ function act(index) {
     inspect(index)
     return
   }
-  inspected=null
+  placed=inspected=null
   if (t>=0) {
     run.history.push({index,before:t,selected})
     run.board[index]=EMPTY
@@ -322,6 +338,8 @@ function act(index) {
   const tile=selected
   run.history.push({index,before:EMPTY,selected})
   run.board[index]=tile
+  category=null
+  placed=index
   recent=tile
   if (!amounts()[tile]) selected=null
   $('message').textContent=''
@@ -335,7 +353,7 @@ $('undo').addEventListener('click',()=>{
   run.undos++
   run.board[move.index]=move.before
   selected=move.selected
-  inspected=prediction=hovered=focused=null
+  placed=inspected=prediction=hovered=focused=null
   render()
   save()
 })
@@ -584,7 +602,7 @@ $('return').addEventListener('click',()=>{
   outcome()
 })
 function resetBoard() {
-  selected=inspected=recent=hovered=focused=category=prediction=null
+  placed=selected=inspected=recent=hovered=focused=category=prediction=null
   $('message').textContent=''
   render()
 }
@@ -625,31 +643,7 @@ $('stats-button').addEventListener('click',()=>{
   }))
   $('stats').showModal()
 })
-const slides=[
-  ['Plant every tile','Choose a tile in your hand, then an empty plot square. Place all the tiles in your hand to finish.'],
-  ['Read the tile tips','Hover, focus, or tap a tile for the scoring rule and a map of where it applies.'],
-  ['Rearrange your farm','Tap a placed tile to return it to your hand, then tap an empty square to move it. Use Undo to restore your last move. Hover or hold a placed tile to see its coin breakdown.'],
-  ['Make helpers count','Wells irrigate and Scarecrows protect. Select a scoring category to highlight where its coins came from.'],
-  ['Check the rule card','Each plot has a rule card that can change how a familiar tile scores.']
-]
-let slide=0
-function drawSlide() {
-  const [title,text]=slides[slide]
-  $('tour-step').textContent='Field guide · '+(slide+1)+' of '+slides.length
-  $('tour-piece').src=sprite[['wheat','sunflower','barn','scarecrow','well'][slide]]
-  $('tour-title').textContent=title
-  $('tour-text').textContent=text
-  $('tour-back').disabled=slide===0
-  $('tour-next').textContent=slide===slides.length-1?'Play':'Next'
-}
-function tour() {
-  slide=0
-  drawSlide()
-  $('tutorial').showModal()
-}
-$('tutorial').addEventListener('close',()=>store.write('tour',true))
-$('tour-back').addEventListener('click',()=>{if(slide>0){slide--;drawSlide()}})
-$('tour-next').addEventListener('click',()=>{if(++slide===slides.length)close('tutorial');else drawSlide()})
+const tour=setupTutorial(store)
 $('tour-again').addEventListener('click',()=>{close('help');tour()})
 $('reset-tips').addEventListener('click',()=>{close('settings');tour()})
 
