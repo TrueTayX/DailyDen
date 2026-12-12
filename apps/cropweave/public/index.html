@@ -93,8 +93,9 @@
   </dialog>
   <dialog id="achievements" aria-labelledby="achievements-title">
     <header><h2 id="achievements-title">Achievements</h2><form method="dialog"><button>Close</button></form></header>
-    <p id="achievement-count"></p>
-    <p id="achievement-beta" class="achievement-beta" hidden></p>
+    <div class="badge-summary"><strong id="achievement-count"></strong><span id="achievement-streak"></span></div>
+    <p id="achievement-beta" class="achievement-beta"></p>
+    <section id="next-up" hidden><h3>Next up</h3><div id="next-badges"></div></section>
     <div id="achievement-groups"></div>
   </dialog>
   <dialog id="tutorial" aria-labelledby="tour-title">
