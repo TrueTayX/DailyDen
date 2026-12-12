@@ -17,7 +17,7 @@ test('achievements count eligible test and production finishes while excluding e
     '2026-12-01':{result:{beta:true,achievementEligible:false,stars:3,golden:true}}
   }
   const badges=map(records,['standard','dry-season'])
-  assert.equal(Object.keys(badges).length,24)
+  assert.equal(Object.keys(badges).length,28)
   for (const id of ['first-sprout','rising-star','bumper-crop','golden-farm','weekend-warrior']) assert.ok(badges[id].earned,id)
   assert.equal(badges['green-thumb'].count,2)
   assert.equal(badges['full-almanac'].count,2)
@@ -91,4 +91,36 @@ test('a completed almanac survives expansion, unfinished editions grow',()=>{
 test('a new player starts every badge at zero',()=>{
   const badges=achievementProgress({})
   assert.ok(badges.every(badge=>badge.count===0&&!badge.earned))
+})
+
+test('star milestones count qualifying daily finishes across gaps, including prior eligible Beta farms',()=>{
+  const records={
+    '2026-11-26':{result:{stars:3,beta:true,achievementEligible:false}},
+    '2026-11-27':{result:{stars:1,beta:false}}
+  }
+  const milestones=[
+    ['growing-season',5],['skilled-farmer',20],['master-grower',50],['harvest-legend',100],
+    ['triple-threat',3],['harvest-festival',15]
+  ]
+  for (let n=1;n<=100;n++) {
+    const date=new Date(Date.UTC(2027,0,n*2)).toISOString().slice(0,10)
+    records[date]={result:{stars:n<=15?3:2,beta:true,achievementEligible:true}}
+    const badges=map(records)
+    for (const [id,goal] of milestones) {
+      assert.equal(badges[id].goal,goal,id)
+      assert.equal(badges[id].count,Math.min(n,goal),id)
+      assert.equal(badges[id].earned,n>=goal,id)
+    }
+  }
+})
+
+test('two-star farms alone unlock all four new medals without earning three-star medals',()=>{
+  const records={}
+  for (let n=1;n<=100;n++) {
+    const date=new Date(Date.UTC(2027,0,n)).toISOString().slice(0,10)
+    records[date]={result:{stars:2,beta:false}}
+  }
+  const badges=map(records)
+  for (const id of ['growing-season','skilled-farmer','master-grower','harvest-legend']) assert.ok(badges[id].earned,id)
+  for (const id of ['bumper-crop','triple-threat','harvest-festival']) assert.equal(badges[id].count,0,id)
 })

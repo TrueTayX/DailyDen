@@ -32,7 +32,7 @@ The hub and game carry Beta wording, and the game has noindex. The [asset ledger
 
 ## Achievements
 
-CropWeave derives all 24 achievements from completed daily results stored in the browser. Each daily result carries its release flag, rule card, weekday, and plot size alongside the saved score, stars and Golden result. Practice and review runs do not qualify. The `BETA_ACHIEVEMENTS` flag lets new daily finishes count during Beta testing. Eligibility is recorded with each finish so earlier Beta results remain excluded. Streak records use Pacific puzzle dates, and Full almanac checks the rule cards defined by the game’s rules versions.
+CropWeave derives all 28 achievements from completed daily results stored in the browser. Each daily result carries its release flag, rule card, weekday, and plot size alongside the saved score, stars and Golden result. Practice and review runs do not qualify. The `BETA_ACHIEVEMENTS` flag lets new daily finishes count during Beta testing. Eligibility is recorded with each finish so earlier Beta results remain excluded. Streak records use Pacific puzzle dates, and Full almanac checks the rule cards defined by the game’s rules versions.
 
 The percentages used to set targets for new puzzles live in `public/config.mjs`. Published puzzles keep their stored targets. Use the CropWeave dashboard to monitor the three-star rate and Golden results before tuning future puzzles. Scores that exceed the shipped benchmark are counted separately.
 

@@ -8,4 +8,4 @@ The optimized assets live in `public/art/`. Tile IDs map to pictures in `public/
 
 The 18 achievement illustrations in `public/art/achievements/` are original enamel-style medals generated for CropWeave. The game shows the artwork at full color for earned medals and uses the same artwork with reduced saturation for locked medals.
 
-The six Strategy medals use CropWeave tile illustrations in gold-rimmed frames drawn with CSS.
+The six Strategy medals and four additional two-star medals use CropWeave tile illustrations in gold-rimmed frames drawn with CSS.
