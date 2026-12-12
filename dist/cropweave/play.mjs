@@ -1,5 +1,5 @@
 import {setupTutorial} from './tutorial.mjs'
-import {helperImpact} from './guidance.mjs'
+import {helperImpact,tileExamples} from './guidance.mjs'
 import { getPuzzleDate,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
 import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
@@ -88,14 +88,21 @@ function tipFor(type) {
   return tile.tip(v)+(v.crow&&tile.group==='crop'?' Base coins need protection.':'')+
     (v.corners?' +'+v.corners+' in a corner.':'')
 }
-function diagram(type) {
-  const relation=plot.config.tiles[type]?.relation
-  const side=[1,3,5,7], diagonal=[0,2,6,8]
-  const positions=relation==='area'||relation==='variety'&&plot.config.tiles[type].id==='market-stall'?[...side,...diagonal]:
-    relation==='diagonal'?diagonal:relation==='line'&&plot.config.tiles[type]?.id==='corn'?[3,5]:
-    ['line','variety','adjacent'].includes(relation)?side:[]
-  $('diagram').classList.toggle('long-range',relation==='line')
-  $('diagram').replaceChildren(...Array.from({length:9},(_,i)=>element('span','',i===4?'center':positions.includes(i)?'affects':'')))
+let examples
+function showExample(id) {
+  const diagram=$('diagram')
+  const example=examples[id]
+  diagram.hidden=!example
+  if (diagram.dataset.tile===id) return
+  diagram.dataset.tile=id
+  diagram.replaceChildren()
+  if (!example) return
+  diagram.setAttribute('aria-label','Example layout. '+example.description)
+  example.tiles.forEach((tile,i)=>{
+    const square=element('span',undefined,i===example.focus?'example-focus':tile?'example-match':'')
+    if (tile) square.append(picture(plot.byId[tile]))
+    diagram.append(square)
+  })
 }
 let placed=null
 function updateTip() {
@@ -118,7 +125,11 @@ function updateTip() {
     (cell.parts.flatMap((n,i)=>n?[n+' '+categories[i].name.toLowerCase()]:[]).join(' · ')||
       (plot.values.crow&&plot.config.tiles[type].group==='crop'?'Needs a Scarecrow for base coins.':'No coins from this position.')) :
     visible ? tipFor(type) : 'Choose a tile to see how it scores.'
-  diagram(visible?type:null)
+  const exampleId=visible&&!cell?plot.config.tiles[type].id:''
+  showExample(exampleId)
+  if (examples[exampleId]) {
+    $('tip-name').append(element('span','Example · '+examples[exampleId].label,'example-label'))
+  }
   if (visible&&!practice&&!review) events.event('tip_shown',{tile:plot.config.tiles[type].id})
 }
 function amounts() {
@@ -665,6 +676,7 @@ async function load() {
     return
   }
   plot=compile(puzzle)
+  examples=tileExamples(puzzle)
   official=hydrate(review?null:progress[puzzle.date])
   if (official.result) track('reopen', { puzzle: puzzle.date })
   run=official
