@@ -516,3 +516,12 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 
 #new-day {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:.9rem}
 #play-today {flex-shrink:0;max-width:50%}
+
+#restore-best {display:flex;align-items:center;justify-content:center;gap:5px;background:#e5efd8;color:#244e3c;border:1px solid #94ae83}
+#restore-best:hover {background:#d5e8c2}
+#best-coins {background:#ffdf8f;color:#644214;border-radius:12px;padding:2px 6px;font-size:13px}
+.controls:has(#restore-best:not([hidden])) button {font-size:14px;padding-inline:7px}
+@media(max-width:360px), (min-width:550px) and (max-width:850px) {
+  .controls:has(#restore-best:not([hidden])) button {font-size:13px;padding-inline:4px}
+  #restore-best svg {display:none}
+}

@@ -70,6 +70,10 @@
         </div>
         <div class="controls">
           <button id="undo" type="button" disabled>Undo</button>
+          <button id="restore-best" type="button" hidden>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.3" stroke-linejoin="round"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1 7"/></svg>
+            Restore best <b id="best-coins"></b>
+          </button>
           <button id="finish" class="primary" type="button" disabled>Finish farm</button>
           <button id="results" class="primary" type="button" hidden>View result</button>
           <button id="return" type="button" hidden>Back to daily result</button>
@@ -91,6 +95,7 @@
       <li><strong>Check today’s rule.</strong> It can change how tiles score.</li>
       <li><strong>Place a tile.</strong> Choose one from your hand, then tap an empty square. Try placing a Well beside a crop to water it.</li>
       <li><strong>Try a new layout.</strong> Tap a tile to pick it up, then tap another square. Move tiles as often as you like or use Undo. Locked tiles stay put.</li>
+      <li><strong>Restore best.</strong> Once you’ve placed every tile, you can keep experimenting. If you pick up a tile or your score drops, restore your highest-scoring complete farm. Undo restore brings back the layout you just left.</li>
       <li><strong>Finish your farm.</strong> Use every tile in your hand. Empty squares are fine. When you’re happy with your score, choose <strong>Finish farm</strong> to lock it in for the day.</li>
     </ol>
     <button id="tour-again" type="button">Try the practice patch</button>

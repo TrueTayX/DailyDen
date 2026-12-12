@@ -1,3 +1,4 @@
+import {rememberBest,loadBest,restoreBest,undoMove} from './best.mjs'
 import {drawCard} from './share-card.mjs'
 import {setupTutorial} from './tutorial.mjs'
 import {helperImpact} from './guidance.mjs'
@@ -40,7 +41,7 @@ let roving=0,hold,skipClick=false,deltaTimer,details
 const cells=[],trayButtons=[], scoreButtons=[]
 
 function attempt() {
-  return {board:plot.origin.slice(),history:[],started:null,pickups:0,undos:0,preview:false,result:null}
+  return {board:plot.origin.slice(),history:[],best:null,started:null,pickups:0,undos:0,preview:false,result:null}
 }
 function save() {
   if (!practice&&!review) {
@@ -58,7 +59,9 @@ function hydrate(saved) {
     } else if (t!==EMPTY && (!Number.isInteger(t)||t<0||t>=remaining.length||!legal(plot,i,t)||--remaining[t]<0)) return attempt()
   }
   if (saved.result&&remaining.some(Boolean)) return attempt()
-  return {...attempt(),...saved,history:Array.isArray(saved.history)?saved.history:[]}
+  const restored={...attempt(),...saved,history:Array.isArray(saved.history)?saved.history:[]}
+  restored.best=loadBest(plot,restored)
+  return restored
 }
 function paintSettings() {
   document.documentElement.classList.toggle('contrast',Boolean(settings.highContrast))
@@ -295,6 +298,10 @@ function render(earlier=null) {
   clearTimeout(deltaTimer)
   if (earlier) deltaTimer=setTimeout(()=>document.querySelectorAll('.delta').forEach(node=>node.remove()),830)
   $('undo').disabled=Boolean(run.result)||!run.history.length
+  $('undo').textContent=run.history.at(-1)?.restore?'Undo restore':'Undo'
+  if (!run.result&&!left) rememberBest(run,details.coins)
+  $('restore-best').hidden=Boolean(run.result)||!run.best||(!left&&details.coins>=run.best.coins)
+  if (run.best) $('best-coins').textContent=run.best.coins
   $('finish').hidden=Boolean(run.result)
   $('finish').disabled=Boolean(run.result)||left!==0
   $('finish').textContent=practice?'Finish practice':'Finish farm'
@@ -355,14 +362,20 @@ function act(index) {
   render(details)
   save()
 }
+$('restore-best').addEventListener('click',()=>{
+  if (run.result||!run.best||$('restore-best').hidden) return
+  restoreBest(run,selected)
+  resetBoard()
+  $('message').textContent='Restored your '+run.best.coins+'-coin farm.'
+  $('undo').focus({preventScroll:true})
+  save()
+})
 $('undo').addEventListener('click',()=>{
-  if (run.result) return
-  const move=run.history.pop()
-  if (!move) return
-  run.undos++
-  run.board[move.index]=move.before
-  selected=move.selected
+  if (run.result||!run.history.length) return
+  const move=undoMove(run)
+  selected=recent=move.selected
   placed=inspected=prediction=hovered=focused=null
+  $('message').textContent=move.restore?'Restore undone.':''
   render()
   save()
 })

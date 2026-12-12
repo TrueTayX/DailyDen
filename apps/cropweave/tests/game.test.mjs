@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {rememberBest,loadBest,restoreBest,undoMove} from '../public/best.mjs'
 import {compile,score,thresholds,rating,legal,validLayout,contributions,VOID,ROCK,WATER,EMPTY} from '../public/engine.mjs'
 import {puzzleForDay,sharePayload,shareText,summarized} from '../public/daily.mjs'
 import {getPuzzleDate,nextPuzzleMidnight,gameStorage} from '../../../packages/game/daily.mjs'
@@ -182,4 +183,38 @@ test('overnight tabs wake at Pacific midnight on short and long days',()=>{
     ['2027-11-07T07:00:00Z','2027-11-08T08:00:00Z'],
     ['2028-02-29T08:01:00Z','2028-03-01T08:00:00Z']
   ]) assert.equal(nextPuzzleMidnight(new Date(now)),Date.parse(next))
+})
+
+test('older saves recover the best complete farm without modifying the current layout',()=>{
+  const plot=compile(fixture('standard',{wheat:2}))
+  const board=plot.origin.slice(), wheat=plot.byId.wheat
+  board[0]=board[12]=wheat
+  const run={board,history:[{index:1,before:wheat},{index:12,before:EMPTY}]}
+  const best=loadBest(plot,run)
+  assert.equal(best.board[1],wheat)
+  assert.equal(best.board[12],EMPTY)
+  assert.ok(best.coins>score(plot,board))
+  assert.equal(board[12],wheat)
+  assert.equal(run.history.length,2)
+  assert.equal(loadBest(plot,{board:plot.origin,history:[],best:{board:plot.origin,coins:999}}),null)
+})
+
+test('restore is one undoable move, retaining the best after undo and reload',()=>{
+  const plot=compile(fixture('standard',{carrot:1}))
+  const carrot=plot.byId.carrot
+  const run={board:plot.origin.slice(),history:[],undos:0}
+  run.board[1]=carrot
+  rememberBest(run,score(plot,run.board))
+  run.history.push({index:1,before:carrot,selected:null})
+  run.board[1]=EMPTY
+  restoreBest(run,carrot)
+  assert.equal(run.board[1],carrot)
+  assert.notEqual(run.board,run.best.board)
+  const saved=JSON.parse(JSON.stringify(run))
+  assert.equal(undoMove(saved).selected,carrot)
+  assert.deepEqual(saved.board,plot.origin)
+  assert.deepEqual(loadBest(plot,saved),run.best)
+  undoMove(saved)
+  assert.deepEqual(saved.board,run.best.board)
+  assert.equal(saved.undos,2)
 })
