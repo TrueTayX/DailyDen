@@ -7,7 +7,7 @@ import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
 import { cropAnalytics,referralSource } from './analytics.mjs'
-import { achievementProgress, eligibleDays, farmHighlights, ruleCount } from './achievements.mjs'
+import { nearbyAchievement, achievementProgress, eligibleDays, farmHighlights, ruleCount } from './achievements.mjs'
 import { telemetry } from './telemetry.mjs'
 
 const $=id=>document.getElementById(id)
@@ -465,7 +465,7 @@ function achievementArt(badge) {
   return image
 }
 
-$('achievements-button').addEventListener('click',()=>{
+function showAchievements() {
   const records=object(store.read('progress',progress))
   const badges=achievementProgress(records,undefined,calendar)
   const earned=badges.filter(badge=>badge.earned).length
@@ -520,7 +520,59 @@ $('achievements-button').addEventListener('click',()=>{
   $('achievement-groups').replaceChildren(...Array.from(groups.values(),list=>list.parentElement))
   $('achievements').showModal()
   $('achievements').scrollTop=0
+}
+$('achievements-button').addEventListener('click',showAchievements)
+$('result-badge').addEventListener('click',()=>{
+  showAchievements()
+  const row=$('badge-'+$('result-badge').dataset.badge)
+  row?.focus({preventScroll:true})
+  row?.scrollIntoView({block:'center'})
 })
+
+let countdownTimer
+function updateCountdown() {
+  clearTimeout(countdownTimer)
+  if (!$('outcome').open || review) return
+  const remaining=rollover-Date.now()
+  $('next-farm').hidden=remaining<=0 || puzzle.date!==today || !calendar[getPuzzleDate(new Date(rollover))]
+  if ($('next-farm').hidden) return
+  const minutes=Math.ceil(remaining/60000)
+  $('farm-countdown').textContent=(minutes>=60?Math.floor(minutes/60)+'h ':'')+minutes%60+'m'
+  countdownTimer=setTimeout(updateCountdown,remaining%60000 || 60000)
+}
+$('outcome').addEventListener('close',()=>clearTimeout(countdownTimer))
+
+function harvestProgress(unlocked) {
+  $('harvest-progress').hidden=Boolean(review)
+  if (review) return
+  const records=object(store.read('progress',progress))
+  const streak=dayStreak(eligibleDays(records),today)
+  $('result-streak').textContent=streak+'-day streak'
+  const notice=$('result-badge')
+  notice.replaceChildren()
+  const badge=unlocked[0] ?? nearbyAchievement(achievementProgress(records,undefined,calendar),streak)
+  notice.hidden=!badge
+  if (!badge) return
+  notice.dataset.badge=badge.id
+  notice.append(achievementArt(badge))
+  const text=element('span',undefined,'harvest-goal')
+  notice.append(text)
+  if (unlocked.length) {
+    text.append('Earned ',element('strong',badge.name))
+    if (unlocked.length>1) text.append(' + '+(unlocked.length-1)+' more')
+    if (badge.id==='first-sprout') text.append(element('small','Come back tomorrow to grow your streak.'))
+    return
+  }
+  const left=badge.goal-badge.count
+  const unit={streak:'day',golden:'Golden farm',twoStars:'2+ star farm',threeStars:'3-star farm',farms:'farm'}[badge.metric]
+  const line=element('span')
+  line.append(left+' more '+unit+(left===1?'':'s')+' for ',element('strong',badge.name))
+  const meter=element('progress')
+  meter.max=badge.goal
+  meter.value=badge.count
+  meter.setAttribute('aria-label',badge.name)
+  text.append(element('b',badge.count+'/'+badge.goal),line,meter)
+}
 
 function outcome(unlocked=[]) {
   const result=official.result
@@ -546,16 +598,11 @@ function outcome(unlocked=[]) {
   }
   $('feedback').href='mailto:feedback@dailyden.games?subject='+encodeURIComponent('CropWeave Beta feedback '+puzzle.id+' · rules '+puzzle.rulesVersion)+
     '&body='+encodeURIComponent('Puzzle '+puzzle.id+' ('+puzzle.date+')\nRules '+puzzle.rulesVersion+' · Generator '+puzzle.generator+'\n\n')
-  const notice=$('new-achievements')
-  notice.hidden=!unlocked.length
-  notice.replaceChildren()
-  if (unlocked.length) {
-    notice.append(achievementArt(unlocked[0]),element('p',
-      'Achievement'+(unlocked.length===1?'':'s')+' earned · '+unlocked.map(badge=>badge.name).join(', ')))
-  }
+  harvestProgress(unlocked)
   shareStatus('')
   $('share-fallback').hidden=true
   $('outcome').showModal()
+  updateCountdown()
 }
 $('finish').addEventListener('click',()=>{
   if (run.result||amounts().some(Boolean)) return
@@ -738,12 +785,14 @@ function switchDay() {
 }
 $('play-today').addEventListener('click',switchDay)
 
-let midnightTimer
+let midnightTimer,rollover
 function checkDay() {
   clearTimeout(midnightTimer)
   const now=new Date()
   today=getPuzzleDate(now)
-  midnightTimer=setTimeout(checkDay,nextPuzzleMidnight(now)-now.getTime())
+  rollover=nextPuzzleMidnight(now)
+  midnightTimer=setTimeout(checkDay,rollover-now.getTime())
+  updateCountdown()
   if (!calendar[today]||today===puzzle?.date) return
   // Don't replace an unfinished board while the player is arranging it.
   if (!$('new-day').hidden) return
