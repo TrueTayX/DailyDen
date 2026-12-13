@@ -511,7 +511,14 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 #help summary {cursor:pointer;font-weight:700;padding-block:12px}
 #help details {margin-top:8px;border-block:1px solid var(--line)}
 #help details p {margin:0 0 12px}
-#help .roster {margin-top:8px}
+#tip-name {display:flex;align-items:center;flex-wrap:wrap;gap:2px 6px}
+.tile-group {display:inline-block;border-radius:12px;padding:0 7px;font:800 .625rem/1.6 system-ui,sans-serif;letter-spacing:.055em;text-transform:uppercase}
+.tile-group.crop {background:#d7e9c8;color:#294f22}
+.tile-group.flower {background:#e8dcf5;color:#59377c}
+.tile-group.animal {background:#f9e3af;color:#693e08}
+.tile-group.helper {background:#d9e8f4;color:#234d69}
+#roster h4 {margin:10px 0 0;font-size:.7rem}
+#help .roster {margin:6px 0}
 #help .roster img {flex:none}
 @media(max-width:410px) {
   #help {padding:12px;font-size:.9rem}
