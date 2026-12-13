@@ -42,7 +42,7 @@ let roving=0,hold,skipClick=false,deltaTimer,details
 const cells=[],trayButtons=[], scoreButtons=[]
 
 function attempt() {
-  return {board:plot.origin.slice(),history:[],best:null,started:null,pickups:0,undos:0,preview:false,result:null}
+  return {board:plot.origin.slice(),history:[],best:null,peakStars:0,started:null,pickups:0,undos:0,preview:false,result:null}
 }
 function save() {
   if (!practice&&!review) {
@@ -62,6 +62,8 @@ function hydrate(saved) {
   if (saved.result&&remaining.some(Boolean)) return attempt()
   const restored={...attempt(),...saved,history:Array.isArray(saved.history)?saved.history:[]}
   restored.best=loadBest(plot,restored)
+  // Saves from before star celebrations may already have a higher complete farm.
+  if (restored.best) restored.peakStars=Math.max(restored.peakStars,rating(puzzle,restored.best.coins).stars)
   return restored
 }
 function paintSettings() {
@@ -267,6 +269,32 @@ function createUI() {
     $('roster').append(row)
   }
 }
+const sparkles=[[-18,-12,8],[0,-22,10],[18,-14,7],[22,3,9],[-21,4,6],[11,-23,5],[-12,-21,5]]
+function renderStars(count,earlier) {
+  const display=$('stars')
+  const peak=run.peakStars
+  run.peakStars=Math.max(peak,count)
+  // Only a placement supplies the previous score. Undo, restore and reload stay quiet.
+  const previous=earlier ? rating(puzzle,earlier.coins).stars : count
+  const animate=count>previous&&!settings.reduceMotion&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  display.setAttribute('aria-label',count+' of 3 stars')
+  display.replaceChildren(...Array.from(starText(count),(glyph,i)=>{
+    const star=element('span',glyph)
+    if (!animate||i<previous||i>=count) return star
+    const fresh=i>=peak
+    star.replaceChildren(element('span',glyph,fresh?'star-pop':'star-regain'))
+    if (fresh) {
+      for (const [j,[x,y,size]] of sparkles.entries()) {
+        const spark=element('i')
+        spark.style.cssText='--x:'+x+'px;--y:'+y+'px;--size:'+size+'px;animation-delay:'+(30+j%3*35)+'ms'
+        spark.addEventListener('animationend',()=>spark.remove(),{once:true})
+        star.append(spark)
+      }
+    }
+    return star
+  }))
+}
+
 function render(earlier=null) {
   details=score(plot,run.board,true)
   const counts=amounts(), left=counts.reduce((a,b)=>a+b,0), total=plot.hand.reduce((a,b)=>a+b,0)
@@ -279,8 +307,7 @@ function render(earlier=null) {
   }
   $('harvest-fill').style.width=Math.min(100,details.coins/puzzle.bestKnown.score*100)+'%'
   const result=rating(puzzle,details.coins)
-  $('stars').textContent=starText(result.stars)
-  $('stars').setAttribute('aria-label',result.stars+' of 3 stars')
+  renderStars(result.stars,earlier)
   $('target').textContent=practice?'Practice farm':result.golden?'Golden farm':
     run.result?result.percent+'% of best':(puzzle.stars[result.stars]??puzzle.bestKnown.score)+' coins for '+(puzzle.stars[result.stars]?'next star':'Golden farm')
   $('placed').textContent=(total-left)+'/'+total+' placed'
