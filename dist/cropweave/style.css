@@ -185,7 +185,29 @@ h2 {font:700 clamp(1.15rem,2vw,1.45rem)/1.1 Georgia,serif;letter-spacing:-.025em
 .total strong {font-size:2.8rem;font-variant-numeric:tabular-nums}
 .total>span:last-child {font-size:.83rem}
 .total .coin {width:24px;height:24px;display:grid;place-items:center;border-radius:50%;color:#835421;background:#f1c35f;border:2px solid #ffe699;box-shadow:inset 0 0 0 1px #af7d2d}
-.stars {letter-spacing:.13em}
+.stars>span {display:inline-block;position:relative;margin-right:.13em;pointer-events:none}
+.star-pop,.star-regain {display:inline-block}
+.stars i {
+  position:absolute;top:50%;left:50%;width:var(--size);height:var(--size);opacity:0;background:#ffeaa2;
+  clip-path:polygon(50% 0,62% 36%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 36%);
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not(.reduced) .star-pop {animation:star-pop 420ms linear}
+  :root:not(.reduced) .star-regain {animation:star-pop 240ms linear;--peak:1.19}
+  :root:not(.reduced) .stars i {animation:star-spark 395ms linear}
+}
+@keyframes star-pop {
+  0% {transform:scale(.86)}
+  29% {transform:scale(var(--peak,1.46));color:#fff8cb}
+  68% {transform:scale(.96)}
+  100% {transform:scale(1)}
+}
+@keyframes star-spark {
+  0% {transform:translate(-50%,-50%) scale(.2);opacity:0}
+  36% {transform:translate(-50%,-50%) translate(calc(var(--x)*.69),calc(var(--y)*.69*var(--lift,1))) scale(1);opacity:1}
+  100% {transform:translate(-50%,-50%) translate(var(--x),calc(var(--y)*var(--lift,1))) scale(.2);opacity:0}
+}
+
 .score-categories {gap:0;margin:0;padding:4px 15px}
 .score-categories button {display:grid;grid-template-columns:24px 1fr auto;gap:6px;justify-content:stretch;background:transparent;color:var(--text);border:0;border-bottom:1px solid #e2ddce;border-radius:0;font-size:.86rem;min-height:44px;padding:4px 0;font-weight:600}
 .score-categories button:last-child {border:0}
@@ -303,6 +325,7 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   .rule small {display:inline;margin-right:6px;font-size:.54rem}
   .rule strong {font-size:1rem}
   .rule p {margin:0;font-size:.76rem}
+  .stars {--lift:.54}
   .scorecard {order:1;border:0;border-radius:10px}
   .scorecard>h2,#desktop-scores {display:none}
   .score-row {min-height:44px;padding:0 6px;justify-content:flex-start;gap:6px}
