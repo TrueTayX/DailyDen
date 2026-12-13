@@ -1,11 +1,33 @@
 import { BETA } from './config.mjs'
 
-export function fromLineup(url, referrer) {
+// Only send a recognized label, never the URL or arbitrary campaign text.
+const tags = new Map([
+  ['lineup','lineup'], ['lineup.day','lineup'], ['share','share'], ['reddit','reddit'],
+  ['facebook','facebook'], ['fb','facebook'], ['google','google'], ['bing','bing'],
+  ['instagram','instagram'], ['discord','discord'], ['x','x'], ['twitter','x'],
+  ['dailyden','dailyden'], ['dailyden.games','dailyden'], ['newsletter','newsletter']
+])
+const domains = [
+  ['lineup.day','lineup'], ['reddit.com','reddit'], ['redd.it','reddit'],
+  ['facebook.com','facebook'], ['fb.com','facebook'], ['instagram.com','instagram'],
+  ['bing.com','bing'], ['discord.com','discord'], ['twitter.com','x'], ['x.com','x'],
+  ['t.co','x'], ['dailyden.games','dailyden']
+]
+
+export function referralSource(url, referrer) {
   const params = new URL(url).searchParams
-  if (params.get('ref') === 'share') return false
-  if (['from', 'ref', 'utm_source'].some(key => ['lineup','lineup.day'].includes(params.get(key)?.toLowerCase()))) return true
-  try { return ['lineup.day','www.lineup.day'].includes(new URL(referrer).hostname) }
-  catch { return false }
+  if (params.get('ref')?.toLowerCase() === 'share') return 'share'
+  for (const key of ['from','utm_source','ref']) {
+    const tag = tags.get(params.get(key)?.trim().toLowerCase())
+    if (tag) return tag
+  }
+  if (!referrer) return 'direct'
+  try {
+    const {hostname,pathname} = new URL(referrer)
+    if (hostname === 'dailyden.games' && pathname.startsWith('/cropweave/')) return 'direct'
+    if (/^(www\.)?google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.test(hostname)) return 'google'
+    return domains.find(([domain])=>hostname===domain || hostname.endsWith('.'+domain))?.[1] ?? 'other'
+  } catch { return 'direct' }
 }
 
 const endpoint = '/api/home-analytics/events?action=cropweave'

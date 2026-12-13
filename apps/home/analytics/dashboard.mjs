@@ -1,4 +1,4 @@
-import { cropCSV, renderButtons, renderCrop, renderDaily } from './crop-report.mjs'
+import { sourceCSV, cropCSV, renderButtons, renderCrop, renderDaily } from './crop-report.mjs'
 
 const $ = id => document.getElementById(id)
 const endpoint = '/api/home-analytics/events'
@@ -237,6 +237,9 @@ $('export').addEventListener('click', () => {
     ...report.clicks.map(row => ['Daily clicks', row.day, name(row.target), row.clicks, row.unique_clickers])
   ]
   download(rows, crop ? 'cropweave-daily-' : '')
+})
+$('export-sources').addEventListener('click', () => {
+  if (crop && report?.referrals) download(sourceCSV(report), 'cropweave-sources-')
 })
 $('export-buttons').addEventListener('click', () => {
   if (report) download(cropCSV(report, fullDays(report), $('button-day').value), 'cropweave-buttons-')

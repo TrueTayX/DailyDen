@@ -40,7 +40,7 @@ thead th{position:sticky;top:0;background:#fffdf7}
 select{font:inherit;color:inherit;min-height:44px;padding:5px 10px;border:1px solid #9baca0;border-radius:7px;background:#fffdf7}
 .filters select{display:block}
 .crop-daily{margin-top:14px}
-#crop-daily :is(th,td){white-space:nowrap}
+:is(#crop-daily,#crop-sources) :is(th,td){white-space:nowrap}
 #crop-daily button{min-height:32px;padding:2px 5px}
 #crop-funnel p{display:flex;justify-content:space-between;margin:8px 0 2px}
 #crop-funnel progress{display:block;width:100%;accent-color:#3a6856}
@@ -52,7 +52,7 @@ select{font:inherit;color:inherit;min-height:44px;padding:5px 10px;border:1px so
 #crop-insights small{color:#58695c;font-weight:400}
 .daily-heading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
 .daily-heading h2{margin:0}
-#crop-daily :is(th,td):first-child{position:sticky;left:0;background:#fffdf7}
-#crop-daily th:first-child{z-index:2}
-#crop-daily th{z-index:1}
+:is(#crop-daily,#crop-sources) :is(th,td):first-child{position:sticky;left:0;background:#fffdf7}
+:is(#crop-daily,#crop-sources) th:first-child{z-index:2}
+:is(#crop-daily,#crop-sources) th{z-index:1}
 @media(max-width:960px){#crop-insights{grid-template-columns:1fr}}

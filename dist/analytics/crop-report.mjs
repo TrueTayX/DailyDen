@@ -128,6 +128,17 @@ export function renderButtons(data, table) {
     .map(([button, clicks]) => [buttonName(button), clicks]))
 }
 
+const sourceNames = {
+  lineup:'Lineup', share:'Shared link', reddit:'Reddit', facebook:'Facebook', google:'Google',
+  bing:'Bing', instagram:'Instagram', discord:'Discord', x:'X / Twitter', dailyden:'Daily Den',
+  newsletter:'Newsletter', direct:'Direct / unknown', other:'Other sites', untracked:'Source not recorded'
+}
+export function sourceCSV(data) {
+  return [['Source','Visitors','New','Started','Finished','Shared','Returned next day','Eligible','Return rate'],
+    ...data.referrals.map(r=>[sourceNames[r.source],r.visitors,r.new_players,r.started,r.finished,
+      r.shared,r.returned,r.eligible,rate(r.returned,r.eligible)])]
+}
+
 export function renderCrop(data, days, table, cards) {
   const reach = new Map(data.funnel.map(row => [row.kind, row.browsers]))
   const sum = key => data.daily.reduce((total, day) => total + (day[key] ?? 0), 0)
@@ -160,6 +171,13 @@ export function renderCrop(data, days, table, cards) {
   select.replaceChildren(new Option('Entire date range', ''), ...days.slice().reverse()
     .map(({ day }) => new Option(day, day)))
   if ([...select.options].some(option => option.value === selected)) select.value = selected
+  $('export-sources').hidden = !data.referrals?.length
+  if (data.referrals) {
+    const [headers,...rows] = sourceCSV(data)
+    table('crop-sources',[...headers.slice(0,6),'Returned next day'],rows.map(row=>[
+      ...row.slice(0,6), row[7] ? row[6]+' / '+row[7]+' ('+row[8]+')' : '—'
+    ]))
+  } else $('crop-sources').textContent = 'Update the analytics Worker to see referral sources.'
   insights(data, sum)
   renderDaily(data,days,table)
   renderButtons(data,table)

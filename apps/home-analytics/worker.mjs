@@ -47,6 +47,8 @@ function validDay(day) {
     new Date(day).toISOString().slice(0, 10) === day
 }
 
+const cropSources = new Set(['lineup','share','reddit','facebook','google','bing','instagram',
+  'discord','x','dailyden','newsletter','direct','other'])
 const cropMilestones = new Set(['start', 'finish', 'reopen', 'golden'])
 const cropEvents = new Set(['visit', 'share_visit', 'share_attempt', 'share_success', 'share_failure',
   'achievement', 'practice', 'reveal', 'button', 'tour_start', 'tour_complete', 'lineup_visit', 'image_save', ...cropMilestones])
@@ -60,6 +62,7 @@ const cropButtons = new Set([
 
 function validCropEvent(event, day) {
   if (!event || typeof event.id !== 'string' || !uuid.test(event.id) || !cropEvents.has(event.kind)) return false
+  if (event.kind === 'visit' && event.source !== undefined) return cropSources.has(event.source)
   if (cropMilestones.has(event.kind) &&
       (typeof event.puzzle !== 'string' || !validDay(event.puzzle) || event.puzzle > day)) return false
   if (event.kind === 'finish' &&
@@ -107,7 +110,8 @@ async function storeCropEvents(request, env) {
           kind === 'tour_start' || kind === 'tour_complete' ? 'first' :
           kind === 'reopen' ? day + ':' + puzzle :
           ['visit', 'share_visit', 'lineup_visit'].includes(kind) ? day : id
-        add(kind, dedup, kind === 'visit' && input.beta !== undefined ? 'v2' : ['button', 'golden', 'achievement'].includes(kind) ? event.detail : '')
+        const visitDetail = event.source ? 'v3:'+event.source : input.beta !== undefined ? 'v2' : ''
+        add(kind, dedup, kind === 'visit' ? visitDetail : ['button', 'golden', 'achievement'].includes(kind) ? event.detail : '')
       }
     }
     if (input.events.some(event => event.kind === 'visit')) {
@@ -138,7 +142,7 @@ async function cropReport(db, from, to, today, release) {
       SUM(kind='visit' AND v.first_day<e.day) AS returning_players,
       SUM(kind='start') AS starts, SUM(kind='finish') AS finishes,
       ${retention(1)}, ${retention(7)},
-      SUM(kind='visit' AND detail='v2') AS measured_visits, SUM(kind='lineup_visit') AS lineup_visits, SUM(kind='image_save') AS image_saves,
+      SUM(kind='visit' AND detail!='') AS measured_visits, SUM(kind='lineup_visit') AS lineup_visits, SUM(kind='image_save') AS image_saves,
       SUM(kind='tour_start') AS tour_starts,
       SUM(kind='tour_start' AND EXISTS(SELECT 1 FROM cropweave_activity c
         WHERE c.event_key=e.visitor||':tour_complete:first')) AS tour_completions,
@@ -174,16 +178,35 @@ async function cropReport(db, from, to, today, release) {
         FROM (SELECT day,seconds FROM times UNION ALL SELECT NULL,seconds FROM times)
       )
       SELECT day, AVG(seconds) AS median_seconds FROM ranked
-        WHERE pos IN ((n+1)/2,(n+2)/2) GROUP BY day`
+        WHERE pos IN ((n+1)/2,(n+2)/2) GROUP BY day`,
+    // Attribute each active browser once, using its first visit even outside the report range.
+    `WITH active AS (
+       SELECT e.visitor, MIN(CASE WHEN kind='visit' THEN day END) AS first_active, MAX(kind='start') AS started, MAX(kind='finish') AS finished,
+         MAX(kind='share_success') AS shared
+       FROM cropweave_activity e WHERE ${range} AND kind IN ('visit','start','finish','share_success')
+       GROUP BY e.visitor HAVING MAX(kind='visit')
+     ), attributed AS (
+       SELECT a.*, v.first_day, v.first_day=first_active AS is_new,
+         CASE WHEN f.detail LIKE 'v3:%' THEN substr(f.detail,4) ELSE 'untracked' END AS source
+       FROM active a JOIN cropweave_visitors v USING(visitor)
+       LEFT JOIN cropweave_activity f ON f.event_key=a.visitor||':visit:'||v.first_day
+     )
+     SELECT source, COUNT(*) AS visitors, SUM(is_new) AS new_players,
+       SUM(started) AS started, SUM(finished) AS finished, SUM(shared) AS shared,
+       SUM(is_new AND date(first_day,'+1 day')<'${today}') AS eligible,
+       SUM(CASE WHEN is_new AND date(first_day,'+1 day')<'${today}' THEN EXISTS(
+         SELECT 1 FROM cropweave_activity r WHERE r.event_key=a.visitor||':visit:'||date(a.first_day,'+1 day')
+       ) ELSE 0 END) AS returned
+     FROM attributed a GROUP BY source ORDER BY visitors DESC, source`
   ]
-  const [daily, buttons, funnel, times, tracking] = await db.batch([
+  const [daily, buttons, funnel, times, referrals, tracking] = await db.batch([
     ...queries.map(query => db.prepare(query).bind(from, to)),
     db.prepare(`SELECT MIN(first_day) AS first_day FROM cropweave_visitors e WHERE ${filter}`)
   ])
   const medians = new Map(times.results.map(row => [row.day, row.median_seconds]))
   return json({ from, to, today, release, medianSeconds: medians.get(null) ?? null,
     daily: daily.results.map(row => ({ ...row, median_seconds: medians.get(row.day) ?? null })),
-    buttons: buttons.results, funnel: funnel.results, trackingSince: tracking.results[0]?.first_day ?? null })
+    referrals: referrals.results, buttons: buttons.results, funnel: funnel.results, trackingSince: tracking.results[0]?.first_day ?? null })
 }
 
 async function dashboard(request, env, url, action) {
