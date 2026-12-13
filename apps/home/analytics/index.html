@@ -81,6 +81,14 @@
           <section class="surface"><h2>Sharing and referrals</h2><div id="crop-sharing"></div></section>
         </div>
         <section class="surface crop-daily">
+          <div class="daily-heading"><h2>Where players first found CropWeave</h2>
+            <button type="button" id="export-sources" hidden>Download source CSV</button>
+          </div>
+          <p class="muted">Each browser counts once per release under its original source. Started, finished and shared count visitors who took that action during the selected dates.</p>
+          <div id="crop-sources"></div>
+          <p class="muted">Next-day returns include only new visitors whose next full Pacific day has passed. A dash means no one is eligible yet.</p>
+        </section>
+        <section class="surface crop-daily">
           <div class="daily-heading"><h2>Daily results</h2>
             <label>Show <select id="metric-group">
               <option value="play">Players and play</option><option value="retention">Tutorial and returns</option>

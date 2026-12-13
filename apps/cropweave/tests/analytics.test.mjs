@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from '../../home-analytics/worker.mjs'
-import {fromLineup} from '../public/analytics.mjs'
-import {cropCSV} from '../../home/analytics/crop-report.mjs'
+import {referralSource} from '../public/analytics.mjs'
+import {sourceCSV,cropCSV} from '../../home/analytics/crop-report.mjs'
 import {getPuzzleDate} from '../../../packages/game/daily.mjs'
 
 const origin='https://dailyden.games'
@@ -79,8 +79,47 @@ test('CropWeave separates releases, deduplicates farms, and excludes missing com
 })
 
 test('Lineup referrals count recognized links and hosts without collecting referrer URLs',()=>{
+  const fromLineup=(url,ref)=>referralSource(url,ref)==='lineup'
   assert.ok(fromLineup(origin+'/?from=lineup',''))
   assert.ok(fromLineup(origin,'https://lineup.day/results'))
   assert.ok(!fromLineup(origin+'/?ref=share','https://lineup.day/'))
   assert.ok(!fromLineup(origin,'https://lineup.day.example/'))
+})
+
+test('trusted source labels take priority over referring hosts and discard arbitrary text',()=>{
+  for (const [query,ref,source] of [
+    ['?from=Reddit','https://lineup.day/','reddit'],
+    ['?utm_source=facebook','https://www.google.com/','facebook'],
+    ['?ref=share&from=lineup','','share'],
+    ['','https://www.google.co.uk/search?q=puzzles','google'],
+    ['','https://old.reddit.com/r/games','reddit'],
+    ['','https://dailyden.games/','dailyden'],
+    ['?from=private@example.com','https://example.com/private','other'],
+    ['','','direct']
+  ]) assert.equal(referralSource(origin+query,ref),source)
+})
+
+test('source counts are unique, release-specific and preserve the first visit',async()=>{
+  const {db,post,report}=fixture()
+  const visitor=crypto.randomUUID()
+  const event=(kind,fields={})=>({kind,id:crypto.randomUUID(),...fields})
+  const visit=source=>event('visit',{source})
+  const send=(beta,...events)=>post('cropweave',{visitor,beta,events})
+  assert.equal((await send(true,visit('https://example.com'))).status,400)
+  assert.equal((await send(true,visit('reddit'),visit('facebook'),event('start',{puzzle:today}),
+    event('finish',{puzzle:today,stars:2,coins:40}),event('share_success'),event('share_success'))).status,204)
+  await send(false,visit('google'))
+  const data=await report('&release=beta')
+  assert.deepEqual(sourceCSV(data)[1],['Reddit',1,1,1,1,1,0,0,'—'])
+  assert.equal(data.daily[0].measured_visits,1)
+  assert.equal((await report('&release=production')).referrals[0].source,'google')
+  const id=db.prepare("SELECT visitor FROM cropweave_visitors WHERE visitor NOT GLOB 'live/*'").get().visitor
+  db.prepare('UPDATE cropweave_visitors SET first_day=? WHERE visitor=?').run(ago(5),id)
+  for(const n of [5,4])db.prepare("INSERT INTO cropweave_activity(event_key,visitor,day,kind,detail) VALUES (?,?,?,'visit',?)")
+    .run(id+':visit:'+ago(n),id,ago(n),n===5?'v3:lineup':'v3:direct')
+  const first=await report('&from='+ago(5)+'&to='+ago(5))
+  assert.deepEqual(sourceCSV(first)[1],['Lineup',1,1,0,0,0,1,1,'100%'])
+  const later=await report('&release=beta&from='+today+'&to='+today)
+  assert.deepEqual(sourceCSV(later)[1],['Lineup',1,0,1,1,1,0,0,'—'])
+  db.close()
 })

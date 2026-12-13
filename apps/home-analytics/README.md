@@ -49,3 +49,11 @@ Deploy the single file `worker.mjs` on `dailyden-home-analytics` with the existi
 * New finishes store elapsed seconds in the existing detail field. Elapsed time includes breaks. Missing or implausible durations over seven days are excluded from the median. The range median includes every measured finish.
 * The share rate counts tracked finishes with at least one successful native share or copy per browser and puzzle, even if shared later. Attempts, successful actions and Save Image clicks have separate totals. A share sheet cannot confirm delivery. Image saving cannot confirm the file was kept.
 * Historical visits and stars support retrospective return and star rates. Other new measurements begin when both the client and Worker are deployed.
+
+## CropWeave referral sources
+
+Use links like `https://dailyden.games/cropweave/?from=reddit`. Shared results use `?ref=share`, which takes priority. Otherwise the first recognized tag in `from`, `utm_source`, then `ref` wins, followed by the referring site. Supported labels include lineup, reddit, facebook, google, bing, instagram, discord, x, dailyden and newsletter. The client sends only a category and the Worker checks it against a fixed list.
+
+The source table groups visitors by their first recorded visit per release, including when that visit preceded the report dates. The daily visit key keeps the first source on repeat visits. Earlier visits without a source remain separate. Each visitor counts once per action in the date range, including successful copies and native shares under Shared. Next-day returns follow the same eligibility rule as the main report. Lineup and shared-link visit totals still measure incoming visits by day.
+
+Deploy the updated single-file Worker using the existing binding and secret. No migration is required. Older Workers accept visits but ignore the new source field.

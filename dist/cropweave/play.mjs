@@ -6,7 +6,7 @@ import { getPuzzleDate,nextPuzzleMidnight,dayStreak,gameStorage,copyText } from 
 import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
-import { cropAnalytics,fromLineup } from './analytics.mjs'
+import { cropAnalytics,referralSource } from './analytics.mjs'
 import { achievementProgress, eligibleDays, farmHighlights, ruleCount } from './achievements.mjs'
 import { telemetry } from './telemetry.mjs'
 
@@ -31,9 +31,10 @@ const track = cropAnalytics(review)
 if (document.prerendering) document.addEventListener('prerenderingchange', trackVisit, { once: true })
 else trackVisit()
 function trackVisit() {
-  track('visit')
-  if (fromLineup(location.href,document.referrer)) track('lineup_visit')
-  if (new URLSearchParams(location.search).get('ref') === 'share') track('share_visit')
+  const source=referralSource(location.href,document.referrer)
+  track('visit',{source})
+  if (source==='lineup') track('lineup_visit')
+  if (source==='share') track('share_visit')
 }
 let calendar,plot,puzzle,official,run,events
 let practice=false,selected=null,inspected=null,recent=null,hovered=null,focused=null,category=null,prediction=null
