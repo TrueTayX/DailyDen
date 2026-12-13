@@ -256,6 +256,9 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 }
 .roster img {image-rendering:auto;object-fit:contain;width:44px;height:44px}
 #outcome {border-top:8px solid var(--forest)}
+#outcome.golden {border-top-color:#cc9429}
+#outcome.golden #result-title {color:#83500b}
+.golden-shower {position:absolute;inset:0 0 auto;width:100%;height:100%;pointer-events:none}
 @media(min-width:1040px) {
   .tray:has(:nth-child(9)) .tile small {font-size:.62rem}
 }

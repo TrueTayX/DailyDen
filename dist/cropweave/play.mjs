@@ -1,5 +1,5 @@
 import {rememberBest,loadBest,restoreBest,undoMove} from './best.mjs'
-import {drawCard} from './share-card.mjs'
+import {drawCard,celebrateGoldenFarm} from './share-card.mjs'
 import {setupTutorial} from './tutorial.mjs'
 import {helperImpact} from './guidance.mjs'
 import { getPuzzleDate,nextPuzzleMidnight,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
@@ -601,9 +601,11 @@ function harvestProgress(unlocked) {
   text.append(element('b',badge.count+'/'+badge.goal),line,meter)
 }
 
-function outcome(unlocked=[]) {
+function outcome(unlocked=[],justFinished=false) {
   const result=official.result
   if (!result) return
+  $('outcome').classList.toggle('golden',Boolean(result.golden))
+  $('result-title').textContent=result.golden?'Golden Farm!':'Harvest result'
   $('result-score').textContent=result.coins+' coins · '+starText(result.stars)
   $('result-meta').textContent=result.percent+'% of best · '+plot.config.cards[puzzle.ruleCard].name+(result.golden?' · Golden farm':'')
   const rule=plot.config.cards[puzzle.ruleCard].name
@@ -621,6 +623,7 @@ function outcome(unlocked=[]) {
       save.href=card.toDataURL('image/png')
       save.download='CropWeave-'+puzzle.day+'.png'
       save.hidden=false
+      if (justFinished&&result.golden&&!review&&!settings.reduceMotion) celebrateGoldenFarm(card)
     }).catch(()=>{}) // Text sharing remains available if artwork cannot be rendered.
   }
   $('feedback').href='mailto:feedback@dailyden.games?subject='+encodeURIComponent('CropWeave Beta feedback '+puzzle.id+' · rules '+puzzle.rulesVersion)+
@@ -657,7 +660,7 @@ $('finish').addEventListener('click',()=>{
   render()
   const unlocked=before ? achievementProgress(progress,undefined,calendar).filter(badge=>badge.earned&&!before.has(badge.id)) : []
   for (const badge of unlocked) track('achievement',{detail:badge.id})
-  if (!practice) outcome(unlocked)
+  if (!practice) outcome(unlocked,true)
 })
 $('results').addEventListener('click',()=>outcome())
 $('save-card').addEventListener('click',()=>track('image_save'))
