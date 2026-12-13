@@ -90,6 +90,10 @@ function picture(type) {
   img.draggable=false
   return img
 }
+const tileGroups={crop:'Crop',flower:'Flower',animal:'Animal',helper:'Helper'}
+function tileDescription(type) {
+  return tileGroups[plot.config.tiles[type].group]+'. '+tipFor(type)
+}
 function tipFor(type) {
   const tile=plot.config.tiles[type]
   const v=plot.values
@@ -120,7 +124,13 @@ function updateTip() {
   const visible=Number.isInteger(type)&&type>=0
   const points=impact?impact.coins:cell?.total
   const value=cell?' · '+(impact?'+':'')+points+(points===1?' coin':' coins')+(impact?' for the farm':''):''
-  $('tip-name').textContent=visible?plot.config.tiles[type].name+value:'Piece scoring'
+  const title=$('tip-name')
+  title.textContent='Piece scoring'
+  if (visible) {
+    const {name,group}=plot.config.tiles[type]
+    title.replaceChildren(element('span',name),element('span',tileGroups[group],'tile-group '+group))
+    if (value) title.append(value)
+  }
   $('tip-text').setAttribute('aria-live',inspected!==null||index===placed&&cell?'polite':'off')
   $('tip-text').textContent=impact?impact.text:cell ?
     (cell.parts.flatMap((n,i)=>n?[n+' '+categories[i].name.toLowerCase()]:[]).join(' · ')||
@@ -164,7 +174,7 @@ function drawCell(node,board,i,scoreData,earlier=null,interactive=true) {
       badge.setAttribute('aria-hidden','true')
       node.append(badge)
     }
-    if (interactive) node.setAttribute('aria-description',tipFor(type))
+    if (interactive) node.setAttribute('aria-description',tileDescription(type))
   } else {
     node.removeAttribute('aria-description')
     if (type===WATER||type===ROCK) {
@@ -221,7 +231,7 @@ function createUI() {
     const count=mark(n,'count')
     button.append(picture(type),element('small',tile.name.length>10?tile.name.split(' ').at(-1):tile.name),count)
     if (type>=7&&puzzle.day-tile.unlock<7) button.append(mark('New','new'))
-    button.setAttribute('aria-description',tipFor(type))
+    button.setAttribute('aria-description',tileDescription(type))
     button.addEventListener('click',()=>{
       if (run.result||!amounts()[type]) return
       placed=null
@@ -261,12 +271,16 @@ function createUI() {
       scoreButtons.push({button,coins,i})
     }
   }
-  for (const [i,tile] of plot.config.tiles.entries()) {
-    if (tile.unlock>puzzle.day) continue
-    const row=element('li'), text=element('div')
-    text.append(element('strong',tile.name),element('div',tipFor(i)))
-    row.append(picture(i),text)
-    $('roster').append(row)
+  for (const [group,label] of Object.entries(tileGroups)) {
+    const list=element('ul',undefined,'roster')
+    for (const [i,tile] of plot.config.tiles.entries()) {
+      if (tile.group!==group||tile.unlock>puzzle.day) continue
+      const row=element('li'), text=element('div')
+      text.append(element('strong',tile.name),element('div',tipFor(i)))
+      row.append(picture(i),text)
+      list.append(row)
+    }
+    if (list.childElementCount) $('roster').append(element('h4',label+'s','tile-group '+group),list)
   }
 }
 const sparkles=[[-18,-12,8],[0,-22,10],[18,-14,7],[22,3,9],[-21,4,6],[11,-23,5],[-12,-21,5]]

@@ -4,7 +4,7 @@ import {compile, EMPTY, score} from './engine.mjs'
 export const patch=compile({rulesVersion:'1.0',ruleCard:'standard',plot:{size:3},hand:{carrot:1,well:2,scarecrow:1,beehive:1}})
 export const lesson=[
   {tile:'carrot',at:4,tip:'Grow your score by placing tiles together. Try this practice patch first.'},
-  {tile:'well',at:3,tip:'A Carrot earns 2 coins. A Well waters crops that share a side with it.'},
+  {tile:'well',at:3,tip:'Carrot is a crop. Lavender is a flower. A Well waters only crops that share a side with it.'},
   {tile:'well',at:5,tip:'Water adds 1 coin. What happens if you add another Well?'},
   {tile:'well',at:5,remove:true,tip:'No extra coins! A crop gets water once, even from two Wells. Tap the Well on the right to pick it up.'},
   {tile:'scarecrow',at:0,tip:'The first Well still waters the Carrot. A Scarecrow protects crops even diagonally.'},
