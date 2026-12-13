@@ -87,7 +87,7 @@ function insights(data, sum) {
       if (base != null && base > 0) {
         const sample = document.createElement('small')
         sample.textContent = format.format(value)+' / '+format.format(base)+'   '
-        stat.append(sample,rate(value,base))
+        stat.append(sample,'('+rate(value,base)+')')
       } else stat.textContent = base === 0 ? '—' : value
       line.append(label,stat)
       return line
