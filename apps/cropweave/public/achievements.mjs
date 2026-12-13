@@ -105,7 +105,7 @@ export function achievementProgress(records, rules = rulesInGame, days = {}) {
   return Object.entries(catalog).flatMap(([category, entries]) => entries.map(([id, name, description, metric, target, art]) => {
     const goal = target ?? almanacGoal
     const count = counts[metric] ?? 0
-    return { id, art, category, name, description, count: Math.min(count, goal), goal, earned: goal > 0 && count >= goal }
+    return { id, art, category, metric, name, description, count: Math.min(count, goal), goal, earned: goal > 0 && count >= goal }
   }))
 }
 
@@ -138,4 +138,14 @@ export function farmHighlights(plot, board) {
     }
   }
   return best
+}
+
+// Only suggest milestones that can advance across daily farms. Strategy records
+// describe one layout, and a longest streak may already have ended.
+export function nearbyAchievement(badges, streak) {
+  return badges.filter(badge=>{
+    if (badge.earned || badge.goal-badge.count>2 || badge.count*3<badge.goal*2) return false
+    if (badge.category==='Streak') return badge.count===streak
+    return ['Play','Stars','Golden'].includes(badge.category)
+  }).sort((a,b)=>(a.goal-a.count)-(b.goal-b.count) || b.count/b.goal-a.count/a.goal)[0]
 }

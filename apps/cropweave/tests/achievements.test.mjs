@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { compile, EMPTY, WATER } from '../public/engine.mjs'
-import { achievementProgress, farmHighlights } from '../public/achievements.mjs'
+import { achievementProgress, farmHighlights, nearbyAchievement } from '../public/achievements.mjs'
 
 function map(records, rules) {
   return Object.fromEntries(achievementProgress(records,rules).map(badge=>[badge.id,badge]))
@@ -123,4 +123,20 @@ test('two-star farms alone unlock all four new medals without earning three-star
   const badges=map(records)
   for (const id of ['growing-season','skilled-farmer','master-grower','harvest-legend']) assert.ok(badges[id].earned,id)
   for (const id of ['bumper-crop','triple-threat','harvest-festival']) assert.equal(badges[id].count,0,id)
+})
+
+test('harvest reminders require a close cumulative milestone or an active streak',()=>{
+  const records={}
+  const next=streak=>nearbyAchievement(achievementProgress(records),streak)
+  for(let day=1;day<=10;day++) {
+    records['2027-01-'+String(day).padStart(2,'0')]={result:{beta:false,stars:1},highlights:{wheat:4}}
+    if(day===1||day===7||day===10) assert.equal(next(day),undefined)
+    if(day===2) assert.equal(next(day).id,'three-in-a-row')
+    if(day===6) {
+      assert.equal(next(day).id,'week-on-the-farm')
+      assert.equal(next(1),undefined)
+    }
+    if(day===8) assert.equal(next(day).id,'green-thumb')
+  }
+  assert.equal(nearbyAchievement([{category:'Play',goal:100,count:97}],1),undefined)
 })

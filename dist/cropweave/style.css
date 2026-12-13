@@ -446,7 +446,7 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   min-height:75px;display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;
   gap:7px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#f5f0e0;
 }
-.achievement-grid img,.new-achievements img {width:46px;height:46px;object-fit:contain}
+.achievement-grid img {width:46px;height:46px;object-fit:contain}
 .achievement-grid .badge-locked {background:#f5f2eb}
 .achievement-grid .badge-locked img,#next-badges img {filter:grayscale(1);opacity:.52}
 .achievement-grid .badge-earned {border-color:#c08f31;background:#154736;color:#fffdf1;box-shadow:inset 0 0 0 1px #e6b752}
@@ -459,8 +459,6 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 .achievement-grid strong {display:block;font:700 1rem Georgia,serif}
 .achievement-grid p {margin:3px 0 0;color:var(--muted);font-size:.76rem;line-height:1.28}
 .badge-progress {color:var(--forest);font-size:.72rem;font-weight:800;white-space:nowrap}
-.new-achievements {display:flex;align-items:center;gap:8px;margin-top:10px;padding:5px 8px;background:#e9edd3;border-radius:8px}
-.new-achievements p {margin:0;font-weight:750}
 @media(max-width:610px) {
   #achievements {padding:13px}
   #achievements>header {top:-13px}
@@ -501,17 +499,38 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 .share-actions a {display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:9px;font-weight:700;text-decoration:none}
 .share-actions a:hover {background:#eef0ce}
 #copied {font-size:.87rem;text-align:center;color:var(--muted)}
-#outcome .dialog-actions {border-top:1px solid var(--line);padding-top:12px}
+#harvest-progress {margin-top:10px;color:var(--forest);font-size:.875rem}
+.harvest-timing,.harvest-timing span {display:flex;align-items:center;gap:5px}
+.harvest-timing {justify-content:space-between;flex-wrap:wrap;padding:0 3px;font-variant-numeric:tabular-nums}
+#result-badge {display:flex;align-items:center;width:100%;gap:8px;margin-top:8px;background:#eaf0da;border:1px solid #d4dfbb;padding:5px 10px 5px 6px;text-align:left;font-size:inherit;font-weight:400}
+#result-badge:hover {background:#dfe9c9;border-color:var(--line)}
+#result-badge img {width:40px;height:40px;object-fit:contain}
+.harvest-goal {flex:1}
+.harvest-goal b {float:right;margin-left:6px;font-size:.8rem}
+.harvest-goal small {display:block;font-size:.8rem}
+.harvest-goal progress {display:block;width:100%;height:5px;margin-top:5px;appearance:none;border:none;background:#c9d6b6;border-radius:6px;overflow:hidden}
+.harvest-goal progress::-webkit-progress-bar {background:#c9d6b6}
+.harvest-goal progress::-webkit-progress-value {background:#47805a}
+.harvest-goal progress::-moz-progress-bar {background:#47805a}
+@media(max-width:355px) {
+  #outcome #harvest-progress {font-size:.75rem}
+  .harvest-goal b {display:none}
+  .harvest-timing span {gap:3px}
+  .harvest-timing svg {width:15px}
+}
 #outcome .dialog-actions button {flex:1 1 auto;font-size:.89rem}
 #outcome .result-links {justify-content:center;font-size:.84rem}
 #copied:empty {margin:0}
 @media(max-width:480px) {
   #outcome {padding:12px}
-  #outcome button span {display:none}
+  #outcome .share-actions button span,#outcome .dialog-actions button span {display:none}
   #outcome .result-links {gap:2px;margin-top:4px}
   #outcome .result-links a {padding-inline:5px}
   #share-card,.share-actions,#outcome .dialog-actions {margin-top:8px}
-  #outcome .dialog-actions {padding-top:8px}
+  #harvest-progress {font-size:.8125rem}
+  .harvest-timing {padding:0}
+  #result-badge {gap:6px;margin-top:7px}
+  #result-badge img {width:35px;height:35px}
 }
 
 #new-day {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:.9rem}
