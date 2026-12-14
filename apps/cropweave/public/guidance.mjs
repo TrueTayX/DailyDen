@@ -48,7 +48,7 @@ export function helperImpact(plot,board,index,details) {
   }
   const messages=[]
   if (crops) messages.push(crops+' crop'+(crops===1?'':'s')+(verb?' '+verb:' in range'))
-  if (overlap.length) messages.push(overlap.length+' shared (bonus counts once)')
+  if (overlap.length) messages.push(overlap.length+' shared')
   if (flowers) messages.push(flowers+' flower'+(flowers===1?'':'s')+' beside this Hive')
   if (!messages.length) messages.push(tile.id==='beehive'?'No crops or flowers beside it.':'No crops in range.')
   return {coins,targets,overlap,text:messages.join(' · ')}

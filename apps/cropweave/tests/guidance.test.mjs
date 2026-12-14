@@ -20,10 +20,10 @@ test('overlap feedback includes shared crops and reports only coins at risk',()=
   assert.equal(result.coins,2)
   assert.deepEqual(result.targets,[5,7])
   assert.deepEqual(result.overlap,[7])
-  assert.match(result.text,/2 crops watered · 1 shared/)
+  assert.equal(result.text,'2 crops watered · 1 shared')
   const duplicate=impact('standard',{6:'well',7:'carrot',8:'well'})
   assert.equal(duplicate.coins,0)
-  assert.match(duplicate.text,/once/)
+  assert.equal(duplicate.text,'1 crop watered · 1 shared')
 })
 test('helper feedback includes restored base points, flowers, and long-range crops',()=>{
   assert.equal(impact('crow-day',{6:'scarecrow',12:'carrot'}).coins,3)
