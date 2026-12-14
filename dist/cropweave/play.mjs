@@ -123,7 +123,9 @@ function updateTip() {
   const type=cell ? run.board[index] : (active?.dataset.type!==undefined ? Number(active.dataset.type) : selected??recent)
   const visible=Number.isInteger(type)&&type>=0
   const points=impact?impact.coins:cell?.total
-  const value=cell?' · '+(impact?'+':'')+points+(points===1?' coin':' coins')+(impact?' for the farm':''):''
+  const value=impact?.overlap.length
+    ? (points?' · −'+points+(points===1?' coin':' coins')+' if removed':' · No loss if removed')
+    : cell?' · '+(impact?'+':'')+points+(points===1?' coin':' coins')+(impact?' for the farm':''):''
   const title=$('tip-name')
   title.textContent='Piece scoring'
   if (visible) {

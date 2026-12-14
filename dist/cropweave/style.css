@@ -241,7 +241,7 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
 #tutorial .dialog-actions {justify-content:space-between}
 #tutorial .primary {flex:1}
 .cell.helped {outline:3px solid #20563f;outline-offset:-3px}
-.cell.overlap {outline:3px dashed #933d15;outline-offset:-3px}
+.cell.overlap {outline:6px double #20563f;outline-offset:-6px}
 .long-range .affects::before {
   content:"";width:7px;height:7px;background:white;
   clip-path:polygon(0 36%,52% 36%,52% 0,100% 50%,52% 100%,52% 64%,0 64%)

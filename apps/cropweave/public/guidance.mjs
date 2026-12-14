@@ -37,8 +37,10 @@ export function helperImpact(plot,board,index,details) {
   for (const j of plot.neighbors[index][range]) {
     const group=plot.config.tiles[board[j]]?.group
     if (group==='crop') {
+      crops++
+      targets.push(j)
+      // Both helpers reach this crop. Only the bonus is capped.
       if (part && before.tiles[j].parts[part]) overlap.push(j)
-      else {targets.push(j);crops++}
     } else if (tile.id==='beehive' && group==='flower') {
       targets.push(j)
       flowers++
@@ -46,9 +48,8 @@ export function helperImpact(plot,board,index,details) {
   }
   const messages=[]
   if (crops) messages.push(crops+' crop'+(crops===1?'':'s')+(verb?' '+verb:' in range'))
-  if (overlap.length) messages.push(overlap.length+' already '+verb)
+  if (overlap.length) messages.push(overlap.length+' shared (bonus counts once)')
   if (flowers) messages.push(flowers+' flower'+(flowers===1?'':'s')+' beside this Hive')
   if (!messages.length) messages.push(tile.id==='beehive'?'No crops or flowers beside it.':'No crops in range.')
-  if (overlap.length && !crops && !flowers) messages.push('Each crop gets this bonus once.')
   return {coins,targets,overlap,text:messages.join(' · ')}
 }
