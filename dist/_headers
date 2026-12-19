@@ -6,5 +6,8 @@
   Cache-Control: no-cache
 /wirewise/calendar.json
   Cache-Control: no-cache
+/fernwater/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-cache
 /cropweave/calendar.json
   Cache-Control: no-cache
