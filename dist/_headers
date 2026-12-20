@@ -9,5 +9,8 @@
 /fernwater/*
   X-Robots-Tag: noindex, nofollow
   Cache-Control: no-cache
+/downloads/lineup/*
+  Content-Disposition: attachment
+  X-Robots-Tag: noindex
 /cropweave/calendar.json
   Cache-Control: no-cache

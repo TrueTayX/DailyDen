@@ -64,6 +64,7 @@ try {
   await writeFile(join(staging, '_headers'), headers.replace(/^\//gm, '/unruled/')
     + `/${WIREWISE}/calendar.json\n  Cache-Control: no-cache\n`
     + '/fernwater/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-cache\n'
+    + '/downloads/lineup/*\n  Content-Disposition: attachment\n  X-Robots-Tag: noindex\n'
     + '/cropweave/calendar.json\n  Cache-Control: no-cache\n')
   await rm(gameHeaders)
   await rm(output, { recursive: true, force: true })
