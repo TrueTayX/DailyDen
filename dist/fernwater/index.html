@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.3</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.4</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
 <style>
 *{box-sizing:border-box}body{background:#193d32;color:#fff9dc;font:600 14px/1.4 system-ui,sans-serif;user-select:none}
 canvas{cursor:grab}canvas:active{cursor:grabbing}
@@ -1537,6 +1537,9 @@ function groundPath(f,end){
   while(j>i+1&&!clearSegment(f,points[i],points[j]))j--
   line.push(points[j]);i=j
  }
+ // Rabbits turn on landing. The extra curve samples for walking animals
+ // would each trigger a full hop, even a few units apart.
+ if(f.species==='Rabbit'&&line.length>1)return line.slice(1).map(({x,y})=>({x,y}))
  const path=[]
  const lerp=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t)})
  for(let i=1;i<line.length-1;i++){
