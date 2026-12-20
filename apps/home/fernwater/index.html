@@ -345,9 +345,14 @@ function shadows(x,y,width){
  glow(x,y-width*.04,width*.52,width*.091,'#2a1a0ad9')
 }
 const duckFrames=[[42,101,900,624],[1034,203,649,524]]
-function duck(t,i,pond=S.items.find(p=>p.id===4)){
+function duck(t,i,pond=duckHome()){
  let u=ducks.phase-i*.74
  let xx=(pond?.x??1320)+34*sin(u),yy=(pond?.y??300)-44+9*cos(u)
+ // Keep the adult on the open side while the brood takes cover.
+ if(!i&&pond?.extra)xx=mix(xx,pond.x-22+10*sin(u),ducks.cover)
+ const cover=i&&pond?.extra?clamp(ducks.cover*1.4-i*.1):0
+ xx=mix(xx,(pond?.x??1320)+[0,12,27,20,35][i],cover)
+ yy=mix(yy,(pond?.y??300)-[0,48,49,37,39][i],cover)
  const gather=ducks.rest
  xx=mix(xx,pond?pond.x+[-14,3,15,23,9][i]:xx,gather)
  yy=mix(yy,pond?pond.y-43+[-3,-6,-4,2,5][i]:yy,gather)
@@ -771,11 +776,11 @@ function visits(dt){
  if(X==null){p.land=time+1;continue}
  }
  const homeward=p.home&&p.stops>=3&&(alarm||night>.9||p.stops>=6||Math.random()<.28)
- const social=!homeward&&!alarm&&bunnySocial(p)
+ const social=!homeward&&!alarm&&(cloverStop(p)||bunnySocial(p))
  if(homeward)({X,Y}=door(p))
  else if(social){X=social.x;Y=social.y}
  p.action=null
- p.trip={homeward,X,Y,x:p.x,y:p.y,t:time,n:1,len:.51}
+ p.trip={patch:social?.patch,homeward,X,Y,x:p.x,y:p.y,t:time,n:1,len:.51}
  p.status=homeward?'Returning to the burrow':alarm?'Dashing away':social?.status||'Hopping'
  }
  if(p.trip){
@@ -810,7 +815,11 @@ function visits(dt){
  }
  if(u>=1){
   if(!bunny)birdLanding(p,q)
-  else{p.stops=(p.stops||0)+1;p.trip=null;p.jump=0;bunnyPause(p)}
+  else{p.stops=(p.stops||0)+1;p.trip=null;p.jump=0
+   if(q.patch?.extra&&q.patch===p.home&&abs(q.patch.y+35-p.y)<5&&abs(q.patch.x-p.x)<itemWidth(q.patch)*.4){
+    p.side=Math.sign(p.x-q.patch.x)||1
+    p.action='nibble';p.since=time;p.land=time+5;p.status='Nibbling clover'
+   }else bunnyPause(p)}
  }
  }
  }
@@ -1184,6 +1193,7 @@ function initBook(){
 }
 function shop(group){
  tab=group;panel('Meadow shop','Choose an item, then tap a spot on the grass. Move anything you buy for free.')
+ if(group==='All'||group==='Habitats')btn('Habitat projects',habitatMenu,paper,'outline')
  let tabs=make('div','','tabs')
 
  for(let cat of ['All','Habitats','Flowers','Trees','Garden','Missing'])btn(cat,()=>shop(cat),tabs,cat===tab?'main':'')
@@ -1298,7 +1308,8 @@ function paintItem(p){
  shadows(p.x,p.y,w)
  g.save();g.translate(p.x,p.y);if(p.flip)g.scale(-1,1)
  sprite(c.img,c.box,0,0,w);g.restore()
- if(p.id===4&&S.friends.includes(3)&&p===S.items.find(o=>o.id===4))swim(time,p)
+ if(p.extra)habitatArt(p)
+ if(p.id===4&&S.friends.includes(3)&&p===duckHome())swim(time,p)
 
 }
 function bees(t){
@@ -1318,6 +1329,7 @@ function edit(p){
  const c=design(p)
  panel(c.name)
  make('div','<img height="115" src="'+c.pic+'">','center')
+ if(habitatExtras[p.id])habitatControl(p)
  if(p.id===16)btn('Fox family',()=>nursery('Fox'))
  if(p.id===3)btn('Rabbit family',()=>nursery('Rabbit'))
  if(p.id===19)btn('Deer family',trail)
@@ -1385,6 +1397,7 @@ $('place').onclick=()=>{
  const i=T.stored.indexOf(p.stored)
  if(i<0)return
  T.stored.splice(i,1)
+ if(p.id===4&&duckHome()?.extra)p.stored.extra=false
  S.items.push({...p.stored,x:p.x,y:p.y})
  }
  else{
@@ -2265,7 +2278,7 @@ function removeItem(p,sellItem){
  S.items.splice(i,1)
  for(const f of animals)if(f.home===p)f.home=S.items.find(o=>o.id===p.id)
  if(sellItem)S.coins+=Math.floor(design(p).price/2)
- else T.stored.push({id:p.id,planted:p.planted,flip:p.flip})
+ else T.stored.push({id:p.id,planted:p.planted,flip:p.flip,extra:p.extra})
  sync();book.close();notify(sellItem?'Sold · +'+Math.floor(design(p).price/2)+' coins':'Stored · Build → Storage')
 }
 function storage(){
@@ -3209,7 +3222,7 @@ function carryTwig(p,k){
  g.lineWidth=2;g.strokeStyle='#613718';g.stroke();ellipse(-11,-5,5,2,'#6e9332',.5);g.restore()
 }
 
-const ducks={phase:0,action:'paddle',since:0,until:0,rest:0}
+const ducks={cover:0,coverDue:0,coverUntil:0,phase:0,action:'paddle',since:0,until:0,rest:0}
 function duckLife(dt){
  if(!S.friends.includes(3))return
  const d=ducks
@@ -3217,6 +3230,11 @@ function duckLife(dt){
   d.action=dusk?'sleep':chooseActivity(d,[['paddle',4,13],['preen',2,24],['dive',3,19],['bank',2,28]])||'paddle'
   d.since=time;d.until=time+({paddle:9,preen:5,dive:3.3,bank:7,sleep:60})[d.action]
  }
+ if(time>=d.coverDue&&!dusk&&duckHome()?.extra){
+  d.coverUntil=time+8;d.coverDue=time+rand(24,39)
+  d.action='paddle';d.since=time;d.until=d.coverUntil+2
+ }
+ d.cover=clamp(d.cover+dt*(time<d.coverUntil&&!dusk? .38:-.55))
  const still=['bank','sleep'].includes(d.action)
  d.rest=clamp(d.rest+(still?dt:-dt)*.44)
  d.phase+=dt*(1-d.rest)*(d.action==='paddle'?.45:.08)
@@ -3261,6 +3279,11 @@ function paintSpring(){
 }
 // Reserve individual stops, including room for a fawn beside its mother.
 function deerPlan(p,group){
+ p.bed=null
+ if((p.bedAfter??0)<=time&&deerBed(p,group)){
+  p.bedAfter=time+rand(67,110)
+  return
+ }
  const young=p.deer===2,doe=group[1],spring=woodlandSpring()
  const mother=doe.dest||{X:doe.x,Y:doe.y}
  const far=young&&Math.hypot(mother.X-p.x,2*(mother.Y-p.y))>330
@@ -3313,6 +3336,9 @@ function deerStop(p){
 function herdBehavior(dt){
  const group=herd()
  for(const p of group){
+  if(p.bed&&(!p.bed.extra||!S.items.includes(p.bed)||abs(p.bed.x-(p.dest?.X??p.x))>1||abs(p.bed.y+78-(p.dest?.Y??p.y))>1)){
+   p.bed=null;p.dest=null;p.until=time;p.phase=0;p.angle=0
+  }
   if(p.until==null){
    p.intent=p.deer===1?'graze':'alert'
    deerStop(p)
@@ -3331,7 +3357,7 @@ function herdBehavior(dt){
     p.x+=step*dx/d;p.y+=step*dy/(2*d);p.phase=(p.phase+step/(p.width*.445))%1
     continue
    }
-   if(d>1)p.intent='alert'
+   if(d>1){p.bed=null;p.intent='alert'}
    deerStop(p)
   }
   const age=time-p.arrival
@@ -3343,5 +3369,113 @@ function herdBehavior(dt){
    if(p.intent==='drink'&&p.phase>=.7&&Math.random()<dt*2)ripples.push({x:p.x+p.side*73,y:p.y,t:time,small:true})
   }
  }
+}
+// Optional habitat changes live on the placed item, including through storage.
+const habitatExtras={
+ 3:['Clover patch','Rabbits stop here to nibble between outings.'],
+ 4:['Reed bed','Watch the ducklings slip into the reeds while their mother swims nearby.'],
+ 19:['Fern bed','A deer can curl up beside the shelter, especially at dusk. Leave room in front.']
+}
+function habitatMenu(){
+ panel('Habitat projects','Choose a home to change. These additions are free and you can remove them anytime.')
+ for(const id of [3,4,19]){
+  const homes=S.items.filter(o=>o.id===id),c=catalog[id]
+  if(!homes.length){
+   const r=row(c.pic,c.name,habitatExtras[id][0]+' · Build a home first')
+   btn('Build',()=>purchase(c),r)
+  }
+  homes.forEach((o,i)=>{
+   const r=row(c.pic,c.name+(homes.length>1?' '+(i+1):''),habitatExtras[id][0]+(o.extra?' · Installed':' · Free'))
+   btn('View',()=>{locate(o);edit(o)},r)
+  })
+ }
+ btn('Back to shop',()=>shop('Habitats'),paper,'')
+}
+function habitatControl(o){
+ const [name,hint]=habitatExtras[o.id]
+ make('p','<b>'+name+'</b> · '+hint,'summary')
+ const toggle=btn(o.extra?'Remove '+name.toLowerCase():'Add '+name.toLowerCase()+' · Free',()=>{
+  o.extra=!o.extra
+  if(o.id===4&&o.extra){
+   for(const other of S.items)if(other!==o&&other.id===4)other.extra=false
+   ducks.coverDue=time+3
+  }
+  sync();book.close();locate(o);changed=true
+  notify(name+(o.extra?' added':' removed'))
+ },paper,o.extra?'':'main')
+ if(o.id===19){
+  const x=o.x,y=o.y+78
+  if(!inGrove(x,y)||S.items.some(a=>a!==o&&Math.hypot(a.x-x,2*(a.y-y))<itemWidth(a)*.48+35)){
+   make('small','The bed is blocked. Move the shelter to leave more room in front.')
+   if(!o.extra)toggle.disabled=true
+  }
+ }
+ if(o.id===4)make('small','The mallard family uses the spring with reeds. Only one spring can have them.')
+}
+const duckHome=()=>S.items.find(o=>o.id===4&&o.extra)||S.items.find(o=>o.id===4)
+function cloverStop(p){
+ const o=p.home
+ if(!o?.extra||p.cloverAfter>time||!p.stops)return
+ for(const side of [1,-1]){
+  const spot={x:o.x+side*itemWidth(o)*.28,y:o.y+35}
+  if(!openGround(p,spot)||animals.some(a=>a!==p&&!a.atHome&&
+    (groundDistance(a,spot)<(a.species==='Fox'?165:50)||a.trip?.patch===o)))continue
+  p.cloverAfter=time+rand(30,55)
+  return {...spot,patch:o,status:'Hopping to the clover'}
+ }
+}
+function deerBed(p,group){
+ for(const o of S.items){
+  if(o.id!==19||!o.extra||group.some(q=>q.bed===o))continue
+  const X=o.x,Y=o.y+78
+  if(!deerPath(p,X,Y)||group.some(q=>q!==p&&Math.hypot((q.dest?.X??q.x)-X,2*((q.dest?.Y??q.y)-Y))<112))continue
+  p.bed=o;p.dest={X,Y};p.intent='shade';p.arrival=null;p.speed=rand(58,74)
+  return true
+ }
+ return false
+}
+function habitatArt(o){
+ g.save();g.translate(o.x,o.y)
+ if(o.id===4){
+  // Reeds on the right rim. A few stems sway over the water.
+  g.translate(43,-41)
+  glow(3,1,24,8,'#233816bb')
+  for(let i=0;i<25;i++){
+   const a=sin(i*37),x=a*12,y=cos(i*42)*4,h=18+19*(1+sin(i*54))*.5
+   const tip=x+a*10+2*sin(time*1.6+i*.3)
+   g.fillStyle=['#365221','#6d8729','#a6b836','#456827'][i%4]
+   g.beginPath();g.moveTo(x-1.6,y);g.quadraticCurveTo(x,y-h*.8,tip,y-h);g.lineTo(x+1.5,y);g.fill()
+   if(i%7===0){
+    ellipse(tip,y-h,2,7,'#743b19',a*.24)
+    ellipse(tip-.65,y-h-1,.7,5,'#d79848',a*.24)
+   }
+  }
+ }else if(o.id===3){
+  for(const side of [-1,1]){
+   g.save();g.translate(side*itemWidth(o)*.39,23)
+   glow(0,2,30,12,'#243605be')
+   for(let i=0;i<65;i++){
+    const r=Math.sqrt(i/65),x=23*r*cos(i*2.4),y=8*r*sin(i*2.4)
+    for(let j=0;j<3;j++){
+     const a=j*TAU/3+i
+     ellipse(x+2*cos(a),y+2*sin(a),3,2,['#39621e','#659632','#91b845'][j],a)
+    }
+    if(i%10===0){ellipse(x,y-4,2.8,2.5,'#dc9bac');ellipse(x,y-5,2,1.6,'#fff1d8')}
+   }
+   g.restore()
+  }
+ }else if(o.id===19){
+  g.translate(0,78)
+  glow(0,0,95,34,'#443610dc')
+  for(let i=0;i<380;i++){
+   const r=Math.sqrt(i/380),a=i*2.4
+   ellipse(61*r*cos(a),17*r*sin(a),5+3*sin(i),.68,['#996326','#cd963e','#edbe69','#815824','#ffda84'][i%5],.72*sin(i))
+  }
+  for(const side of [-1,1])for(let j=0;j<6;j++)for(let i=1;i<10;i++){
+   const x=side*(55+(j-2)*i*.98),y=3-j-3*i+i*i*.19
+   for(const d of [-1,1])ellipse(x+3*d,y,7-i*.47,1.5,['#41581a','#799632','#aabc45'][j%3],-.46*d)
+  }
+ }
+ g.restore()
 }
 </script>
