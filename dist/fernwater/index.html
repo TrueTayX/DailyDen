@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.1</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.2</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
 <style>
 *{box-sizing:border-box}body{background:#193d32;color:#fff9dc;font:600 14px/1.4 system-ui,sans-serif;user-select:none}
 canvas{cursor:grab}canvas:active{cursor:grabbing}
@@ -773,6 +773,7 @@ function visits(dt){
  }
  if(!p.trip && !bunny && night>.95 && p.atHome){p.status='Roosting';continue}
  let alarm=foxes.some(f=>!f.atHome&&!f.asleep&&groundDistance(p,f)<(bunny?145:86))
+ if(bunny&&p.playPatch&&playClover(p,alarm))continue
  if(!bunny&&p.action==='twig'&&time-p.since>2)p.twig=true
  if(!bunny&&!p.trip&&(time>=p.land||alarm||night>.9))birdPlan(p)
  if(!p.trip&&(time>=p.land||alarm||(!bunny&&night>.9))){
@@ -831,10 +832,7 @@ function visits(dt){
  if(u>=1){
   if(!bunny)birdLanding(p,q)
   else{p.stops=(p.stops||0)+1;p.trip=null;p.jump=0
-   if(q.patch?.extra&&q.patch===p.home&&abs(q.patch.y+35-p.y)<5&&abs(q.patch.x-p.x)<itemWidth(q.patch)*.4){
-    p.side=Math.sign(p.x-q.patch.x)||1
-    p.action='nibble';p.since=time;p.land=time+8;p.status='Nibbling clover'
-   }else bunnyPause(p)}
+   if(!startClover(p,q.patch))bunnyPause(p)}
  }
  }
  }
@@ -851,7 +849,8 @@ function visitor(f){
  if(f.inDoor>=1)return
  g.save();g.globalAlpha=1-(f.inDoor||0)
  if(!f.atHome)glow(f.x,f.y,k*1.5,k*.36,'#31230ca8')
- if(f.trip||!f.action||!outingPose(f,k))spritePose(f,i,k,f.side)
+ if(f.playPatch&&f.jump>0)spritePose(f,Math.floor(f.beat*16),k,f.side)
+ else if(f.trip||!f.action||!outingPose(f,k))spritePose(f,i,k,f.side)
  if(f===bird&&f.twig)carryTwig(f,k)
  g.restore()
 }
@@ -895,7 +894,9 @@ function showFox(f){
 }
 plots=[[357,515,92,0],[422,531,62,1],[307,532,54,1],[1189,658,107,2],[1114,670,95,0],[1243,675,66,1],[628,342,70,0],[679,354,55,1],[905,760,89,0],[976,771,65,1],[1348,491,75,2]].map(([x,y,width,kind])=>({x,y,width,kind}))
 function inhabitants(){
- for(let p of [...plots,...herd(),...animals.map(visible),...S.items.filter(p=>p!==pending?.old)].sort((a,b)=>a.y-b.y)){
+ const foliage=S.items.filter(o=>o.id===3&&o.extra&&o!==pending?.old).map(o=>({clover:o,y:o.y+34}))
+ for(let p of [...plots,...foliage,...herd(),...animals.map(visible),...S.items.filter(p=>p!==pending?.old)].sort((a,b)=>a.y-b.y)){
+ if(p.clover){paintClover(p.clover);continue}
  if(p.deer!=null){paintDeer(p);continue}
  if(p.id!=null){paintItem(p);continue}
  if(p.name){
@@ -945,7 +946,6 @@ function frame(ms){
  cx=mix(cx,vx,f);cy=mix(cy,vy,f);zoom=mix(zoom,vz,f);night=mix(night,+dusk,f)
  if(!paused||changed||abs(cx-vx)+abs(cy-vy)+abs(zoom-vz)+abs(night-dusk)>.001)draw()
  if(!paused&&!pending&&!book.open)observeMeadow()
- noticeHabitat()
  if(cameraOn)updateShotHint()
  changed=false
  requestAnimationFrame(frame)
@@ -3452,7 +3452,7 @@ function herdBehavior(dt){
 }
 // Optional habitat changes live on the placed item, including through storage.
 const habitatExtras={
- 3:['Clover patch','Rabbits stop here to nibble between outings.'],
+ 3:['Clover patch','Rabbits hide in the leaves and leap between patches, scattering butterflies.'],
  4:['Reed bed','Watch the ducklings slip into the reeds while their mother swims nearby.'],
  19:['Fern bed','A deer can curl up beside the shelter, especially at dusk. Leave room in front.']
 }
@@ -3475,7 +3475,7 @@ function habitatControl(o){
  const [name,hint]=habitatExtras[o.id]
  make('p','<b>'+name+'</b> · '+hint,'summary')
  const toggle=btn(o.extra?'Remove '+name.toLowerCase():'Add '+name.toLowerCase()+' · Free',()=>{
-  o.extra=!o.extra;witnessed.delete(o)
+  o.extra=!o.extra
   if(o.id===4&&o.extra){
    for(const other of S.items)if(other!==o&&other.id===4)other.extra=false
    ducks.coverDue=time+3
@@ -3493,15 +3493,87 @@ function habitatControl(o){
  if(o.id===4)make('small','The mallard family uses the spring with reeds. Only one spring can have them.')
 }
 const duckHome=()=>S.items.find(o=>o.id===4&&o.extra)||S.items.find(o=>o.id===4)
+// Ground targets and the foliage share the same anchors, including after upgrades.
+function cloverPoint(home,side){
+ return {x:home.x+side*itemWidth(home)*.42,y:home.y+26}
+}
+function cloverClear(p,a,b){
+ return openGround(p,a)&&openGround(p,b)&&clearSegment(p,a,b)&&
+  !animals.some(q=>q!==p&&!q.atHome&&
+   (q.trip?.patch===p.home||q.playPatch?.home===p.home||
+    min(groundDistance(q,a),groundDistance(q,b))<(q.species==='Fox'?155:48)))
+}
 function cloverStop(p){
- const o=p.home
- if(!o?.extra||p.cloverAfter>time||p.atHome)return
- for(const side of [1,-1]){
-  const spot={x:o.x+side*itemWidth(o)*.28,y:o.y+35}
-  if(!openGround(p,spot)||animals.some(a=>a!==p&&!a.atHome&&
-    (groundDistance(a,spot)<(a.species==='Fox'?165:50)||a.trip?.patch===o)))continue
-  p.cloverAfter=time+rand(24,38)
-  return {...spot,patch:o,status:'Hopping to the clover'}
+ const home=p.home
+ if(!home?.extra||p.cloverAfter>time||p.atHome||night>.85)return
+ const side=p.x<home.x?-1:1,a=cloverPoint(home,side),b=cloverPoint(home,-side)
+ if(!cloverClear(p,a,b))return
+ p.cloverAfter=time+rand(33,55)
+ return {...a,patch:home,status:'Diving into the clover'}
+}
+function startClover(p,home){
+ if(!home?.extra||home!==p.home)return false
+ const side=p.x<home.x?-1:1,a=cloverPoint(home,side),b=cloverPoint(home,-side)
+ if(groundDistance(p,a)>2||!cloverClear(p,a,b))return false
+ p.playPatch={home,a,b,start:time,side}
+ p.side=-side;p.status='Hiding in the clover'
+ route.delete(p)
+ return true
+}
+const cloverFlight=.84
+const startled=new WeakMap()
+function playClover(p,alarm){
+ const {home,a,b,start,side}=p.playPatch,t=time-start
+ const valid=home===p.home&&home.extra&&groundDistance(cloverPoint(home,side),a)<1
+ const u=clamp((t-2.5)/cloverFlight)
+ // Check both patches before taking off. Finish an airborne hop if the player
+ // removes the clover, without following a moved burrow across the meadow.
+ if(u<1&&(!alarm&&valid||p.jump>0)){
+  if(t<2.5){
+   if(t<.72)return true
+   p.status='Peeking over the clover';p.action='listen';p.since=start+.72;p.land=start+2.5
+   return true
+  }
+  if(p.jump>0||cloverClear(p,a,b)){
+   p.action=null;p.status='Leaping through the clover'
+   p.x=mix(a.x,b.x,u);p.jump=4*u*(1-u)*min(78,unit(p)*3.1)
+   p.beat=u
+   return true
+  }
+ }else if(u===1){
+  p.x=b.x;p.jump=0
+  const landed=start+2.5+cloverFlight
+  if(valid&&!alarm&&time<landed+3){
+   if(!p.playPatch.landed){
+    p.playPatch.landed=true;startled.set(home,{side:-side,t:landed})
+   }
+   p.action=null;p.status='Hiding in the clover'
+   if(time>landed+.62){
+    p.side=side;p.status='Watching butterflies';p.action='listen';p.since=landed+.62;p.land=landed+3
+   }
+   return true
+  }
+ }
+ p.playPatch=null;p.jump=0;p.action=null;p.land=time
+ return false
+}
+function paintClover(o){
+ const burst=startled.get(o)
+ for(const side of [-1,1]){
+  const pt=cloverPoint(o,side)
+  const visitor=animals.find(p=>p.playPatch?.home===o&&abs(p.x-pt.x)<25&&p.jump<20)
+  const rustle=visitor?sin((time-visitor.playPatch.start)*18)*2.5:0
+  glow(pt.x,pt.y+3,44,12,'#263612be')
+  sprite('habitat',[670,78,580,420],pt.x+rustle,pt.y+11,54)
+ }
+ if(!burst||time-burst.t>6)return
+ for(let i=0;i<3;i++){
+  const t=time-burst.t-i*.14
+  if(t<0)continue
+  const a=cloverPoint(o,burst.side),u=1-exp(-t*1.1)
+  g.save();g.globalAlpha*=clamp(5.5-t)
+  wing(a.x-burst.side*u*(42+i*50+18*sin(4*t+i)),a.y-23-u*(64+21*i+14*cos(t*4+i)),t+i,.7,['#ffac36','#6adcff','#fba3cf'][i])
+  g.restore()
  }
 }
 function deerBed(p,group){
@@ -3522,47 +3594,10 @@ function habitatArt(o){
    g.save();g.translate(x,y);g.rotate(ducks.cover*.095*sin(time*5+x))
    sprite('habitat',[0,540,454,680],0,0,w);g.restore()
   }
- }else if(o.id===3){
-  for(const side of [-1,1]){
-   const x=side*itemWidth(o)*.42
-   glow(x,23,44,12,'#263612be')
-   const eating=animals.some(a=>a.home===o&&a.status==='Nibbling clover'&&a.side===side)
-   if(eating){
-    for(let i=0;i<4;i++){
-     const u=(time*1.4+i*.23)%1
-     ellipse(x+side*(u*18-7),16-18*sin(PI*u),2.6,1.35,'#add54e',u*8)
-    }
-   }
-   sprite('habitat',[670,78,580,420],x,29,63)
-  }
  }else if(o.id===19){
   glow(0,79,99,31,'#443610dc')
   g.drawImage(art.habitat,457,690,797,457,-92,31,184,76)
  }
  g.restore()
-}
-
-// Don't take control of the camera just because a resident visited.
-const witnessed=new WeakSet()
-const watchVisit=btn('',()=>{},document.body,'')
-watchVisit.hidden=true
-watchVisit.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:18%;max-width:90vw;width:max-content;background:#193d32;color:#fff9dc;border:1px solid #fbd688;box-shadow:0 4px 12px #14241966;border-radius:22px;padding:12px 18px;z-index:5'
-function noticeHabitat(){
- const bunny=animals.find(a=>a.action==='nibble'&&a.status==='Nibbling clover'&&!a.trip)
- const spring=duckHome()
- const uses=[[bunny?.home,bunny?.name+' is eating clover'],[ducks.cover>.46&&(S.mallards?.growth||0)<1&&spring,'Ducklings in the reeds'],[roaming.find(p=>p.kneel>.3&&p.bed)?.bed,'A deer is resting']]
- const current=uses.filter(([o])=>o?.extra&&S.items.includes(o))
- const available=!cameraOn&&!pending&&!book.open&&!paused
- if(!available||!current.some(([o])=>o===watchVisit.home)){
-  watchVisit.hidden=true;watchVisit.home=null
- }
- if(!available||!watchVisit.hidden)return
- const visit=current.find(([o])=>!witnessed.has(o))
- if(!visit)return
- const [o,message]=visit
- witnessed.add(o);watchVisit.home=o
- watchVisit.textContent=message+' · Watch →'
- watchVisit.hidden=false
- watchVisit.onclick=()=>{watchVisit.hidden=true;watchVisit.home=null;locate(o);vz=min(3.8,w/(base*285));vy=o.y+(o.id===19?22:-15)}
 }
 </script>
