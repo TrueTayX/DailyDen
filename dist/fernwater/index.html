@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.2</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5.3</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
 <style>
 *{box-sizing:border-box}body{background:#193d32;color:#fff9dc;font:600 14px/1.4 system-ui,sans-serif;user-select:none}
 canvas{cursor:grab}canvas:active{cursor:grabbing}
@@ -849,8 +849,7 @@ function visitor(f){
  if(f.inDoor>=1)return
  g.save();g.globalAlpha=1-(f.inDoor||0)
  if(!f.atHome)glow(f.x,f.y,k*1.5,k*.36,'#31230ca8')
- if(f.playPatch&&f.jump>0)spritePose(f,Math.floor(f.beat*16),k,f.side)
- else if(f.trip||!f.action||!outingPose(f,k))spritePose(f,i,k,f.side)
+ if(f.trip||!f.action||!outingPose(f,k))spritePose(f,i,k,f.side)
  if(f===bird&&f.twig)carryTwig(f,k)
  g.restore()
 }
@@ -3452,7 +3451,7 @@ function herdBehavior(dt){
 }
 // Optional habitat changes live on the placed item, including through storage.
 const habitatExtras={
- 3:['Clover patch','Rabbits hide in the leaves and leap between patches, scattering butterflies.'],
+ 3:['Clover patch','Rabbits hide briefly in the clover.'],
  4:['Reed bed','Watch the ducklings slip into the reeds while their mother swims nearby.'],
  19:['Fern bed','A deer can curl up beside the shelter, especially at dusk. Leave room in front.']
 }
@@ -3497,83 +3496,42 @@ const duckHome=()=>S.items.find(o=>o.id===4&&o.extra)||S.items.find(o=>o.id===4)
 function cloverPoint(home,side){
  return {x:home.x+side*itemWidth(home)*.42,y:home.y+26}
 }
-function cloverClear(p,a,b){
- return openGround(p,a)&&openGround(p,b)&&clearSegment(p,a,b)&&
+function cloverClear(p,a){
+ return openGround(p,a)&&
   !animals.some(q=>q!==p&&!q.atHome&&
    (q.trip?.patch===p.home||q.playPatch?.home===p.home||
-    min(groundDistance(q,a),groundDistance(q,b))<(q.species==='Fox'?155:48)))
+    groundDistance(q,a)<(q.species==='Fox'?155:48)))
 }
 function cloverStop(p){
  const home=p.home
  if(!home?.extra||p.cloverAfter>time||p.atHome||night>.85)return
- const side=p.x<home.x?-1:1,a=cloverPoint(home,side),b=cloverPoint(home,-side)
- if(!cloverClear(p,a,b))return
+ const side=p.x<home.x?-1:1,a=cloverPoint(home,side)
+ if(!cloverClear(p,a))return
  p.cloverAfter=time+rand(33,55)
  return {...a,patch:home,status:'Diving into the clover'}
 }
 function startClover(p,home){
  if(!home?.extra||home!==p.home)return false
- const side=p.x<home.x?-1:1,a=cloverPoint(home,side),b=cloverPoint(home,-side)
- if(groundDistance(p,a)>2||!cloverClear(p,a,b))return false
- p.playPatch={home,a,b,start:time,side}
+ const side=p.x<home.x?-1:1,a=cloverPoint(home,side)
+ if(groundDistance(p,a)>2||!cloverClear(p,a))return false
+ p.playPatch={home,a,start:time,side}
  p.side=-side;p.status='Hiding in the clover'
  route.delete(p)
  return true
 }
-const cloverFlight=.84
-const startled=new WeakMap()
 function playClover(p,alarm){
- const {home,a,b,start,side}=p.playPatch,t=time-start
- const valid=home===p.home&&home.extra&&groundDistance(cloverPoint(home,side),a)<1
- const u=clamp((t-2.5)/cloverFlight)
- // Check both patches before taking off. Finish an airborne hop if the player
- // removes the clover, without following a moved burrow across the meadow.
- if(u<1&&(!alarm&&valid||p.jump>0)){
-  if(t<2.5){
-   if(t<.72)return true
-   p.status='Peeking over the clover';p.action='listen';p.since=start+.72;p.land=start+2.5
-   return true
-  }
-  if(p.jump>0||cloverClear(p,a,b)){
-   p.action=null;p.status='Leaping through the clover'
-   p.x=mix(a.x,b.x,u);p.jump=4*u*(1-u)*min(78,unit(p)*3.1)
-   p.beat=u
-   return true
-  }
- }else if(u===1){
-  p.x=b.x;p.jump=0
-  const landed=start+2.5+cloverFlight
-  if(valid&&!alarm&&time<landed+3){
-   if(!p.playPatch.landed){
-    p.playPatch.landed=true;startled.set(home,{side:-side,t:landed})
-   }
-   p.action=null;p.status='Hiding in the clover'
-   if(time>landed+.62){
-    p.side=side;p.status='Watching butterflies';p.action='listen';p.since=landed+.62;p.land=landed+3
-   }
-   return true
-  }
- }
- p.playPatch=null;p.jump=0;p.action=null;p.land=time
+ const {home,a,start,side}=p.playPatch
+ if(!alarm&&home===p.home&&home.extra&&time-start<2&&groundDistance(cloverPoint(home,side),a)<1)return true
+ p.playPatch=null;p.land=time
  return false
 }
 function paintClover(o){
- const burst=startled.get(o)
  for(const side of [-1,1]){
   const pt=cloverPoint(o,side)
   const visitor=animals.find(p=>p.playPatch?.home===o&&abs(p.x-pt.x)<25&&p.jump<20)
   const rustle=visitor?sin((time-visitor.playPatch.start)*18)*2.5:0
   glow(pt.x,pt.y+3,44,12,'#263612be')
   sprite('habitat',[670,78,580,420],pt.x+rustle,pt.y+11,54)
- }
- if(!burst||time-burst.t>6)return
- for(let i=0;i<3;i++){
-  const t=time-burst.t-i*.14
-  if(t<0)continue
-  const a=cloverPoint(o,burst.side),u=1-exp(-t*1.1)
-  g.save();g.globalAlpha*=clamp(5.5-t)
-  wing(a.x-burst.side*u*(42+i*50+18*sin(4*t+i)),a.y-23-u*(64+21*i+14*cos(t*4+i)),t+i,.7,['#ffac36','#6adcff','#fba3cf'][i])
-  g.restore()
  }
 }
 function deerBed(p,group){
