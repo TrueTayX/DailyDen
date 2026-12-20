@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.4</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
+<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset=utf-8><meta name="robots" content="noindex, nofollow"><title>Fernwater · Living Sanctuary · V6.5</title><style>body{margin:0}canvas{width:100vw;height:100dvh;display:block;touch-action:none}</style><canvas></canvas>
 <style>
 *{box-sizing:border-box}body{background:#193d32;color:#fff9dc;font:600 14px/1.4 system-ui,sans-serif;user-select:none}
 canvas{cursor:grab}canvas:active{cursor:grabbing}
@@ -3181,7 +3181,8 @@ function outingPose(p,k){
   amount=env*([.93+.07*sin(5*t),.92+.08*cos(10*t),.76+.24*sin(t*9)][row])
   if(bunnyStage(p.record)==='Kit')row+=3
  }else if(p.action==='bath'){
-  row=7;amount=(t*3.8)%1
+  // Two flurries with a pause to lift her head between them.
+  row=7;amount=easePose(t%2,1.55)*(.5-.5*cos(t*TAU*3))
  }else{
   row=6;amount=env*pow(.5-.5*cos(t*5),2)
  }
@@ -3192,7 +3193,7 @@ function outingPose(p,k){
  const follow=p.record.gear>=4?1:.64
  g.translate(offset[0]*k*amount*follow,-offset[1]*k*amount*follow)
  wear(p,k,row>=6?60:29);g.restore()
- if(row===7)splashes(p.x,p.y,t,1)
+ if(row===7&&t%2<1.55)splashes(p.x,p.y,t,1.45)
  return true
 }
 function splashes(a,b,t,size){
@@ -3230,7 +3231,7 @@ function mallard(t,sz){
  g.beginPath();g.rect(-sz,-sz*1.5,2*sz,sz*1.5);g.clip()
  g.drawImage(art.gestures,300*Math.round(11*pose),231*(diving?9:8),300,231,-width/2,width*(-.55+.20*(diving?pose:0)),width,width*.77)
  g.restore()
- if(diving&&pose>.6)splashes(sz*.32,0,u,.53)
+ if(diving&&pose>.6)splashes(sz*.32,0,u,.87)
 }
 
 // A little woodland spring fits inside the herd's reserved clearing.
@@ -3258,68 +3259,87 @@ function paintSpring(){
   ellipse(u,v,r*1.3,r*.68,rock,.3*sin(i))
  }
 }
-const herdMood={until:0}
-function herdOuting(group){
- const leader=group[1],spring=woodlandSpring()
- const trees=S.items.filter(o=>o.x>W&&o.id===17)
- const kind=chooseActivity(herdMood,[['drink',3,38],['shade',dusk?10:2,50],['graze',5,15],['alert',2,40]])||'graze'
- const shade=trees[0]||{x:W+430,y:505}
- let X,Y
- for(let attempt=0;attempt<32;attempt++){
-  X=kind==='drink'?spring.x-128:kind==='shade'?shade.x+rand(-155,155):leader.x+rand(-391,391)
-  Y=kind==='drink'?spring.y:kind==='shade'?shade.y+rand(38,102):leader.y+rand(-162,162)
-  if(deerPath(leader,X,Y))break
- }
- herdMood.kind=kind;herdMood.until=time+rand(13,17)
- for(const [i,p] of group.entries()){
-  p.delay=i===1?0:i===0?1.5:.45+i*.26
-  const offsets=[[-120,12],[0,0],[69,44],[-30,73],[117,86]]
-  let a=X+offsets[i][0],b=Y+offsets[i][1]
-  if(kind==='drink'&&i===0){a=spring.x+132;b=spring.y}
-  if(!deerPath(p,a,b)){
-   a=p.x;b=p.y
-   for(let j=0;j<45;j++){
-    const u=p.x+rand(-275,275),v=p.y+rand(-120,120)
-    if(deerPath(p,u,v)&&Math.hypot(u-X,2*(v-Y))<Math.hypot(a-X,2*(b-Y))){a=u;b=v}
-   }
+// Reserve individual stops, including room for a fawn beside its mother.
+function deerPlan(p,group){
+ const young=p.deer===2,doe=group[1],spring=woodlandSpring()
+ const mother=doe.dest||{X:doe.x,Y:doe.y}
+ const far=young&&Math.hypot(mother.X-p.x,2*(mother.Y-p.y))>330
+ const tree=S.items.find(o=>o.x>W&&o.id===17)
+ const busy=id=>group.some(q=>q!==p&&q.intent===id)
+ let kind=chooseActivity(p,[
+  ['drink',busy('drink')?0:4,40],
+  ['shade',dusk?12:2,45],
+  ['alert',p.deer===0?6:2,17],
+  ['return',young&&far?15:0,14],
+  ['bound',young&&!far&&!dusk?6:0,19],
+  ['graze',busy('graze')?3:8,6]
+ ])||'graze'
+ for(let j=0;j<40;j++){
+  // Unreachable water or shade shouldn't trap a deer in place.
+  if(j===12)kind='graze'
+  let X,Y
+  if(kind==='drink'){
+   X=spring.x+(p.x<spring.x?-1:1)*(young?105:130)
+   Y=spring.y+rand(-9,9)
+  }else if(kind==='shade'&&tree){
+   X=tree.x+rand(-160,160);Y=tree.y+rand(55,103)
+  }else if(kind==='return'){
+   X=mother.X+rand(-115,115);Y=mother.Y+rand(20,55)
+  }else{
+   const range=kind==='bound'?320:kind==='alert'?110:235
+   X=p.x+rand(-range,range);Y=p.y+rand(-range,range)/2
+   if(young&&far){X+=(mother.X-p.x)*.46;Y+=(mother.Y-p.y)*.46}
   }
-  p.nextStop={X:a,Y:b};p.arrival=null
-  p.intent=kind==='drink'&&abs(b-spring.y)>2?'graze':kind
+  const distance=Math.hypot(X-p.x,2*(Y-p.y))
+  if(distance<45||!deerPath(p,X,Y))continue
+  if(group.some(q=>q!==p&&Math.hypot((q.dest?.X??q.x)-X,2*((q.dest?.Y??q.y)-Y))<(q.width+p.width)*.46))continue
+  p.dest={X,Y};p.intent=kind;p.arrival=null
+  p.speed=rand(.88,1.12)*({bound:127,return:105}[kind]||(young?74:57))
+  return
  }
+ p.intent='alert'
+}
+function deerStop(p){
+ p.dest=null;p.arrival=time;p.phase=0;p.angle=0
+ if(p.intent==='drink')p.side=p.x<woodlandSpring().x?1:-1
+ p.bite=p.deer===2?rand(3,4.6):rand(3.6,6)
+ p.bites=p.intent==='graze'?1+Math.floor(rand(0,3)):1
+ p.pause=rand(.6,2.3)
+ const feeding=p.intent==='graze'||p.intent==='drink'
+ const duration=feeding?(p.bite+p.pause)*p.bites:
+  p.intent==='shade'?rand(10,dusk?34:19):p.intent==='alert'?rand(4,8):rand(1,3)
+ p.until=time+duration
 }
 function herdBehavior(dt){
  const group=herd()
- if(!group.length)return
- if(time>=herdMood.until&&group.every(p=>!p.dest&&!p.nextStop))herdOuting(group)
- for(const [i,p] of group.entries()){
-  if(p.nextStop){
-   p.delay-=dt
+ for(const p of group){
+  if(p.until==null){
+   p.intent=p.deer===1?'graze':'alert'
+   deerStop(p)
+   if(p.deer===2)p.until=time+rand(.4,3.8)
+  }
+  if(!p.dest&&time>=p.until){
    if(p.kneel>0){p.kneel=max(0,p.kneel-dt);continue}
-   if(p.delay>0)continue
-   p.dest=p.nextStop;p.nextStop=null;p.phase=0
+   deerPlan(p,group)
+   if(!p.dest)deerStop(p)
   }
   if(p.dest){
    const {X,Y}=p.dest,dx=X-p.x,dy=2*(Y-p.y),d=Math.hypot(dx,dy)
    if(d>1&&deerPath(p,X,Y)){
-    const step=min(d,dt*(i<2?63:76))
-    p.side=Math.sign(dx)||1;p.angle=clamp(Math.round(Math.atan2(dy,abs(dx))/.85),-1,1)
+    const step=min(d,dt*p.speed)
+    p.side=Math.sign(dx)||p.side;p.angle=clamp(Math.round(Math.atan2(dy,abs(dx))/.85),-1,1)
     p.x+=step*dx/d;p.y+=step*dy/(2*d);p.phase=(p.phase+step/(p.width*.445))%1
     continue
    }
-   p.dest=null;p.arrival=time;p.phase=0;p.angle=0
-   herdMood.until=max(herdMood.until,time+6)
-   if(p.intent==='drink')p.side=p.x<woodlandSpring().x?1:-1
+   if(d>1)p.intent='alert'
+   deerStop(p)
   }
   const age=time-p.arrival
-  if(p.intent==='shade'){
-   p.kneel=clamp(age*.82)
-  }else if(p.intent==='alert'&&age<3||i===0&&p.intent!=='drink'&&age<2.4){
-   p.phase=0
-  }else{
-   // A fawn watches the doe lower her head, then copies her.
-   const young=i>1,doe=group[1]
-   const t=young?doe.arrival==null?0:max(0,time-doe.arrival-.55-.12*i):age
-   p.phase=grazingFrame(t%5,5,young)/16
+  if(p.intent==='shade')p.kneel=clamp(age*.82)
+  if(p.intent==='return')p.side=Math.sign(group[1].x-p.x)||p.side
+  if(p.intent==='graze'||p.intent==='drink'){
+   const t=age%(p.bite+p.pause)
+   p.phase=t<p.bite?grazingFrame(t,p.bite,p.deer===2)/16:0
    if(p.intent==='drink'&&p.phase>=.7&&Math.random()<dt*2)ripples.push({x:p.x+p.side*73,y:p.y,t:time,small:true})
   }
  }
