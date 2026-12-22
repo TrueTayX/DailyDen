@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>River otter · Fernwater field study</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#faf6e9;color:#183f34;font:16px/1.5 system-ui}
+main{max-width:1180px;margin:auto;padding:clamp(14px,3vw,40px)}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font: bold clamp(30px,4vw,52px)/1.1 Georgia;margin:6px 0 0;letter-spacing:-.04em}
+small{font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:#73532b;font-size:11px}
+a{color:inherit}canvas{display:block;width:100%;height:clamp(320px,55vh,620px);border-radius:20px;background:#eae3c6;margin:20px 0;box-shadow:0 6px 22px #45331116}
+button{cursor:pointer;font:600 15px system-ui;border-radius:25px;color:inherit;padding:11px 18px;background:transparent;border:1px solid #a9b59b}
+[aria-pressed=true]{background:#194b3d;color:white;border-color:#194b3d}
+nav div{display:flex;gap:6px}p{margin:16px 0;color:#42554b}
+@media(max-width:560px){button{font-size:13px;padding:10px 11px}header a{font-size:13px}nav{gap:5px}canvas{height:48vh;margin:14px 0}}
+</style>
+<main><header><div><small>Fernwater &nbsp; / &nbsp; Willow Creek</small><h1>River otter</h1></div><a href="/fernwater/">Visit Fernwater</a></header>
+<canvas aria-label="An adult river otter resting in the meadow beside Rowan and a red deer"></canvas>
+<nav><div><button>Meadow</button><button>Compare</button><button>Portrait</button></div><button id="pause">Pause</button></nav>
+<p id="caption" aria-live="polite"></p></main>
+<script>
+const canvas=document.querySelector('canvas'),g=canvas.getContext('2d'),buttons=[...document.querySelectorAll('nav div button')]
+const pause=document.querySelector('#pause'),caption=document.querySelector('#caption')
+let painted='',mode=1,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,time=0,last=0,loaded=false
+const images={}
+function choose(i){
+ mode=i
+ buttons.forEach((b,k)=>b.setAttribute('aria-pressed',i===k))
+ caption.textContent=['Meadow view uses the game’s proportions. The otter is resting between Rowan and the red deer.','Rowan and the red deer use Fernwater’s current artwork. The otter is a new Blender model. All three share the same zoom.','A closer look at the otter’s short coat, whiskers and head turn. Pause to study an individual frame.'][i]
+ draw()
+}
+buttons.forEach((b,i)=>b.onclick=()=>choose(i))
+function update(){pause.textContent=playing?'Pause':'Play';draw()}
+pause.onclick=()=>{playing=!playing;update()}
+function shadow(x,y,w,h){
+ g.save();g.translate(x,y);g.scale(w,h)
+ const c=g.createRadialGradient(0,0,0,0,0,1)
+ c.addColorStop(0,'#221506bb');c.addColorStop(.6,'#33210373');c.addColorStop(1,'#30200a00')
+ g.fillStyle=c;g.fillRect(-1,-1,2,2);g.restore()
+}
+function draw(){
+ if(!loaded)return
+ const W=canvas.width,H=canvas.height,phone=W/H<1.12
+ const z=mode===0?Math.max(W/1672,H/941):mode===1?Math.min(W/(phone?360:555),H/(phone?415:235)):Math.min(W/169,H/94)
+ const center=mode===0?470:mode===1?phone?540:502:532
+ g.setTransform(z,0,0,z,W/2-836*z,H/2-center*z)
+ g.drawImage(images.valley,0,0)
+ const split=phone&&mode===1
+ function label(text,x,y){
+  if(mode!==1)return
+  g.save();g.translate(x,y);const u=canvas.width/canvas.clientWidth/z;g.scale(u,u)
+  g.font='600 13px system-ui';g.textAlign='center';g.fillStyle='#15352dea'
+  const w=g.measureText(text).width+24;g.beginPath();g.roundRect(-w/2,0,w,27,14);g.fill()
+  g.fillStyle='white';g.fillText(text,0,18);g.restore()
+ }
+ if(mode!==2){
+  let x=split?750:665,y=split?489:564
+  shadow(x,y-6,83,16)
+  g.drawImage(images.fox,312*(Math.floor(time*3.36)%8),0,312,170,x-78,y-79,156,85)
+  label('Rowan',x,y+12)
+  x=split?917:1007;y=split?489:564
+  shadow(x,y-10,85,17)
+  g.save();g.translate(x,y);g.scale(-1,1)
+  g.drawImage(images.deer,156*(Math.floor(time*4)%12),0,156,206,-65,-152,125,165)
+  g.restore();label('Red deer',x,y+12)
+ }
+ const x=836,y=split?651:564
+ shadow(x+10,y-9,64,13);shadow(x-47,y-10,26,5)
+ const t=(time+4)%5,i=Math.min(16,Math.floor(t*12))
+ if(mode===2&&i%16===0)g.drawImage(images.still,x-72,y-80,144,95.3)
+ else g.drawImage(images.otter,i%4*440,Math.floor(i%16/4)*292,440,292,x-72,y-80,144,95.56)
+ label('River otter',x,y+12)
+}
+function resize(){
+ const r=Math.min(2,devicePixelRatio)
+ canvas.width=Math.round(canvas.clientWidth*r);canvas.height=Math.round(canvas.clientHeight*r);draw()
+}
+function loop(now){
+ if(playing){
+  time+=Math.min(.1,(now-last)/1000)
+  const pose=[Math.min(16,Math.floor(((time+4)%5)*12)),Math.floor(time*3.36),Math.floor(time*4)].slice(0,mode===2?1:3).join('-')
+  if(pose!==painted){painted=pose;draw()}
+ }
+ last=now
+ requestAnimationFrame(loop)
+}
+onresize=resize;resize();choose(1);update()
+Promise.all(['valley','fox','deer','otter','still'].map(async id=>{
+ const im=new Image;im.src=id+'.webp';await im.decode();images[id]=im
+})).then(()=>{loaded=true;draw();requestAnimationFrame(loop)}).catch(()=>caption.textContent='Artwork failed to load. Reload to try again.')
+</script></html>
