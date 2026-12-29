@@ -5,7 +5,7 @@ Daily Den is a home for daily puzzle games at [dailyden.games](https://dailyden.
 - `apps/home/` is the homepage.
 - `apps/unruled/` contains Unruled, previously called Rulebreaker, including its source, dated puzzle catalog, tests, and analytics migration.
 - `apps/crosswired/` contains WireWise, its generator, and the daily calendar.
-- `apps/cropweave/` contains CropWeave Beta, its dated archive, solver, and review tools.
+- `apps/cropweave/` contains CropWeave, its dated archive, solver, and review tools.
 - Lineup.Day opens the existing site at [lineup.day](https://lineup.day/).
 
 ## Upload to Cloudflare Pages
@@ -41,7 +41,7 @@ Run `npm run crosswired:review -- YYYY-MM-DD` and serve `reports/crosswired/` lo
 
 The 33 starter families cannot supply at least two new families per day under a 21-day cooldown. The scheduler enforces ten intervening days for each stamp family and ten for each concrete goal board. All-off and all-on warm-ups cycle separately. Five advanced families become eligible at two-week intervals. The generator balances uses within tier and probe limits. Human playtesting and difficulty calibration are editorial steps.
 
-## CropWeave Beta
+## CropWeave
 
 See the [CropWeave release and review guide](apps/cropweave/README.md) for the daily calendar, reserve swaps, scoring versions, and optional telemetry.
 

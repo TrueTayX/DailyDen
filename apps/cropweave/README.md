@@ -1,4 +1,4 @@
-# CropWeave Beta
+# CropWeave
 
 CropWeave selects a puzzle at midnight in `America/Los_Angeles` (PST or PDT). All browsers use the same Pacific date. Lineup uses each browser’s local date. There is no daily publishing job for CropWeave. The scheduled GitHub workflow still serves WireWise.
 
@@ -26,13 +26,13 @@ Simulated annealing and a separate beam search estimate benchmarks. Bounded exha
 
 ## Hosting and telemetry
 
-The normal build works as static Cloudflare assets. The game writes bounded, anonymous beta event batches to local storage when network telemetry is disabled. For a Pages deployment with Functions, apply `migrations/0001_events.sql` to a D1 database, bind it as `CROPWEAVE_ANALYTICS`, and build with `npm run build -- --cropweave-analytics`. Worker Static Assets hosting requires routing the events handler through its Worker before enabling that build option. The game can load and finish without D1.
+The normal build works as static Cloudflare assets. The game writes bounded, anonymous event batches to local storage when network telemetry is disabled. For a Pages deployment with Functions, apply `migrations/0001_events.sql` to a D1 database, bind it as `CROPWEAVE_ANALYTICS`, and build with `npm run build -- --cropweave-analytics`. Worker Static Assets hosting requires routing the events handler through its Worker before enabling that build option. The game can load and finish without D1.
 
-The hub and game carry Beta wording, and the public game is included in the Daily Den sitemap. The [asset ledger](ASSETS.md) records the Beta sprites. Tiny Fox Art Co. art, broader name and handle clearance, and a separate Lineup promotion are public-launch follow-ups.
+The game is included in the Daily Den sitemap. The [asset ledger](ASSETS.md) records the sprites. Tiny Fox Art Co. art, broader name and handle clearance, and a separate Lineup promotion are public-launch follow-ups.
 
 ## Achievements
 
-CropWeave derives all 28 achievements from completed daily results stored in the browser. Each daily result carries its release flag, rule card, weekday, and plot size alongside the saved score, stars and Golden result. Practice and review runs do not qualify. The `BETA_ACHIEVEMENTS` flag lets new daily finishes count during Beta testing. Eligibility is recorded with each finish so earlier Beta results remain excluded. Streak records use Pacific puzzle dates, and Full almanac checks the rule cards defined by the game’s rules versions.
+CropWeave derives all 28 achievements from completed daily results stored in the browser. Each daily result carries its release flag, rule card, weekday, and plot size alongside the saved score, stars and Golden result. Practice and review runs do not qualify. Eligible Beta finishes still count. Earlier Beta finishes without an eligibility flag remain excluded. Streak records use Pacific puzzle dates, and Full almanac checks the rule cards defined by the game’s rules versions.
 
 The percentages used to set targets for new puzzles live in `public/config.mjs`. Published puzzles keep their stored targets. Use the CropWeave dashboard to monitor the three-star rate and Golden results before tuning future puzzles. Scores that exceed the shipped benchmark are counted separately.
 

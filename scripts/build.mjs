@@ -45,7 +45,7 @@ try {
     'unruled/index.html': 'Unruled feedback',
     'unruled/privacy.html': 'Unruled feedback',
     [`${WIREWISE}/index.html`]: 'WireWise feedback',
-    'cropweave/index.html': 'CropWeave Beta feedback',
+    'cropweave/index.html': 'CropWeave feedback',
   }
   const slot = /^  <!-- site-footer:start -->[\s\S]*?<!-- site-footer:end -->/m
   for (const [page, subject] of Object.entries(footerPages)) {

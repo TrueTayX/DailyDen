@@ -3,7 +3,7 @@ import {drawCard,celebrateGoldenFarm} from './share-card.mjs'
 import {setupTutorial} from './tutorial.mjs'
 import {helperImpact} from './guidance.mjs'
 import { getPuzzleDate,nextPuzzleMidnight,dayStreak,gameStorage,copyText } from '../assets/game-daily.mjs'
-import { BETA,BETA_ACHIEVEMENTS,categories,sprite } from './config.mjs'
+import { BETA,categories,sprite } from './config.mjs'
 import { compile,score,rating,legal,EMPTY,ROCK,WATER,VOID } from './engine.mjs'
 import { puzzleForDay,sharePayload,shareText,starText,summarized } from './daily.mjs'
 import { cropAnalytics,referralSource } from './analytics.mjs'
@@ -513,9 +513,6 @@ function showAchievements() {
   $('achievement-count').textContent=earned+' of '+badges.length+' earned'
   const streak=dayStreak(eligibleDays(records),today)
   $('achievement-streak').textContent='Current streak · '+streak+(streak===1?' day':' days')
-  $('achievement-beta').textContent=BETA&&!BETA_ACHIEVEMENTS
-    ? 'Achievement progress begins after Beta.'
-    : 'Finish a daily farm to earn badges. Practice doesn’t count.'
   const next=badges.filter(b=>!b.earned)
     .sort((a,b)=>b.count/b.goal-a.count/a.goal || a.goal-b.goal).slice(0,2)
   $('next-up').hidden=!next.length
@@ -640,7 +637,7 @@ function outcome(unlocked=[],justFinished=false) {
       if (justFinished&&result.golden&&!review&&!settings.reduceMotion) celebrateGoldenFarm(card)
     }).catch(()=>{}) // Text sharing remains available if artwork cannot be rendered.
   }
-  $('feedback').href='mailto:feedback@dailyden.games?subject='+encodeURIComponent('CropWeave Beta feedback '+puzzle.id+' · rules '+puzzle.rulesVersion)+
+  $('feedback').href='mailto:feedback@dailyden.games?subject='+encodeURIComponent('CropWeave feedback '+puzzle.id+' · rules '+puzzle.rulesVersion)+
     '&body='+encodeURIComponent('Puzzle '+puzzle.id+' ('+puzzle.date+')\nRules '+puzzle.rulesVersion+' · Generator '+puzzle.generator+'\n\n')
   harvestProgress(unlocked)
   shareStatus('')
@@ -650,7 +647,7 @@ function outcome(unlocked=[],justFinished=false) {
 }
 $('finish').addEventListener('click',()=>{
   if (run.result||amounts().some(Boolean)) return
-  const eligible=!practice&&!review&&(!BETA||BETA_ACHIEVEMENTS)
+  const eligible=!practice&&!review
   const before=eligible ? new Set(achievementProgress(object(store.read('progress',progress)),undefined,calendar)
     .filter(badge=>badge.earned).map(badge=>badge.id)) : null
   run.result=rating(puzzle,score(plot,run.board))
@@ -852,7 +849,7 @@ async function load() {
   today=getPuzzleDate()
   const next=review ? days[review] : puzzleForDay(days,today)
   if (next) startFarm(next)
-  else $('availability').textContent='CropWeave Beta opens when its first daily plot is released.'
+  else $('availability').textContent='CropWeave opens when its first daily plot is released.'
   if (!review) {
     checkDay()
     window.addEventListener('pageshow',checkDay)

@@ -6,21 +6,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Arrange crops, animals and farm buildings to earn three stars in a new daily puzzle. Play CropWeave free in your browser with no account needed.">
   <meta name="theme-color" content="#f5efdc">
-  <meta property="og:title" content="CropWeave Beta · Daily Den">
+  <meta property="og:title" content="CropWeave · Daily Den">
   <meta property="og:description" content="Arrange crops and farm helpers to grow your score in a new puzzle every day.">
-  <meta property="og:image" content="https://dailyden.games/cropweave/art/share.png">
+  <meta property="og:image" content="https://dailyden.games/cropweave/art/share.png?v=2">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="CropWeave Beta wordmark over an illustrated countryside.">
+  <meta property="og:image:alt" content="CropWeave wordmark over an illustrated countryside.">
   <meta property="og:site_name" content="Daily Den">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dailyden.games/cropweave/">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="CropWeave Beta · Daily Den">
+  <meta name="twitter:title" content="CropWeave · Daily Den">
   <meta name="twitter:description" content="Arrange crops and farm helpers to grow your score in a new puzzle every day.">
-  <meta name="twitter:image" content="https://dailyden.games/cropweave/art/share.png">
-  <meta name="twitter:image:alt" content="CropWeave Beta wordmark over an illustrated countryside.">
+  <meta name="twitter:image" content="https://dailyden.games/cropweave/art/share.png?v=2">
+  <meta name="twitter:image:alt" content="CropWeave wordmark over an illustrated countryside.">
   <link rel="canonical" href="https://dailyden.games/cropweave/">
   <link rel="stylesheet" href="./style.css">
   <title>CropWeave – Free Daily Farm Puzzle | Daily Den</title>
@@ -41,7 +41,7 @@
     "gamePlatform": "Web browser",
     "playMode": "https://schema.org/SinglePlayer",
     "isAccessibleForFree": true,
-    "image": "https://dailyden.games/cropweave/art/share.png"
+    "image": "https://dailyden.games/cropweave/art/share.png?v=2"
   }
   </script>
   <script type="module" src="./play.mjs"></script>
@@ -56,7 +56,7 @@
       <button type="button" id="settings-button" aria-label="Settings" aria-haspopup="dialog"><span class="toolbar-gear" aria-hidden="true"></span></button>
     </div>
   </div>
-    <div class="hero"><div class="hero-copy"><p>The daily farm puzzle</p><div class="name"><h1>CropWeave</h1><span class="beta">Beta</span></div></div></div>
+    <div class="hero"><div class="hero-copy"><p>The daily farm puzzle</p><div class="name"><h1>CropWeave</h1></div></div></div>
   </header>
   <main>
     <p id="availability" class="waiting" role="status">Loading today’s plot…</p>
@@ -97,7 +97,6 @@
           <button id="return" type="button" hidden>Back to daily result</button>
         </div>
         <p id="message" role="status"></p>
-        <p class="beta-note">CropWeave is in beta. Your feedback helps us tune future puzzles.</p>
       </aside>
     </section>
   </main>
@@ -141,7 +140,7 @@
   <dialog id="achievements" aria-labelledby="achievements-title">
     <header><h2 id="achievements-title">Achievements</h2><form method="dialog"><button>Close</button></form></header>
     <div class="badge-summary"><strong id="achievement-count"></strong><span id="achievement-streak"></span></div>
-    <p id="achievement-beta" class="achievement-beta"></p>
+    <p class="achievement-note">Finish a daily farm to earn badges. Practice doesn’t count.</p>
     <section id="next-up" hidden><h3>Next up</h3><div id="next-badges"></div></section>
     <div id="achievement-groups"></div>
   </dialog>
