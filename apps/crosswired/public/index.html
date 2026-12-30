@@ -101,15 +101,24 @@
       <p id="summary"></p>
       <div id="results-string" class="string" aria-hidden="true"></div>
       <ol id="ratings" class="gallery"></ol>
-      <p class="honors"><span id="streak"></span><span id="perfect" hidden>Perfect set</span></p>
       <div class="results-actions">
         <button id="share" type="button" class="primary">Share result</button>
         <button id="replay" type="button">Play again</button>
         <a class="button" href="/cropweave/">Play CropWeave</a>
       </div>
-      <button id="export" class="quiet" type="button">Copy playtest events</button>
       <p id="share-status" role="status"></p>
       <textarea id="manual-copy" readonly aria-label="Text to copy" rows="5" hidden></textarea>
+      <div id="next-set" class="next-set">
+        <p id="next-time"></p>
+        <p id="next-streak"></p>
+        <button id="play-today" class="primary" type="button" hidden>Play the new puzzles</button>
+      </div>
+      <section id="stats" class="stats" aria-labelledby="stats-heading">
+        <h3 id="stats-heading">Your stats</h3>
+        <dl id="stat-numbers" class="stat-numbers"></dl>
+        <h3 id="ratings-heading">All your ratings</h3>
+        <dl id="rating-counts" class="rating-counts"></dl>
+      </section>
     </section>
   </main>
   <dialog id="settings-dialog" aria-labelledby="settings-heading">

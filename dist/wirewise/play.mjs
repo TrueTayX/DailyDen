@@ -1,10 +1,11 @@
-import { getPuzzleDate, dayStreak, gameStorage, copyText } from '../assets/game-daily.mjs'
+import { getPuzzleDate, dayStreak, nextPuzzleMidnight, gameStorage, copyText } from '../assets/game-daily.mjs'
 import { GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
 import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
 import { applyMove, freshRound, isFreeTest, perfectSet, rating, restoreRound, shareResult } from './game.mjs'
 import { lightShapes } from './lights.mjs'
-import { canVibrate, createSound } from './effects.mjs'
+import { canVibrate, createSound, sparks } from './effects.mjs'
 import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs'
+import { playerStats, timeLeft } from './stats.mjs'
 import { setupTutorial } from './tutorial.mjs'
 import { renderHelp } from './help.mjs'
 
@@ -45,7 +46,7 @@ const store = gameStorage(GAME_ID, storage)
 const today = () => getPuzzleDate()
 const safeObject = value => value && !Array.isArray(value) && typeof value === 'object' ? value : {}
 let settings = safeObject(store.read('settings', {}))
-let day, rounds, index, columns, cells, selected = 0, pending = false
+let calendar, day, rounds, index, columns, cells, selected = 0, pending = false
 let abandoned = false
 let offeredFor = null
 let test = null // A free test on show: the bits it lights, and the timer that puts them back.
@@ -425,18 +426,55 @@ function renderResults() {
     const picture = miniature(asMask(puzzle.goal.bits), puzzle.size, { shapes: lightShapes(puzzle) })
     picture.classList.add('goal')
     item.append(picture, node('span', 'sr-only', `Puzzle ${i + 1}, ${goalName(puzzle)}: `),
-      node('strong', '', rating(round, puzzle)), node('span', '', ` ${round.presses} presses, par ${puzzle.par}`))
+      node('strong', '', rating(round, puzzle)), node('span', '', ` ${round.presses} (par ${puzzle.par})`))
     return item
   }))
-  const completed = safeObject(store.read('stats', {})?.completed)
-  const streak = dayStreak(Object.keys(completed), today())
-  byId('complete-heading').textContent = replaying ? 'Practice replay complete' : 'Daily set complete'
-  byId('streak').textContent = `${streak}-day streak`
-  byId('streak').hidden = replaying
-  byId('perfect').hidden = replaying || !perfectSet(rounds, day.puzzles)
+  const perfect = !replaying && perfectSet(rounds, day.puzzles)
+  byId('complete-heading').textContent = replaying ? 'Practice replay complete' : perfect ? 'Perfect set!' : 'Daily set complete'
+  byId('complete').classList.toggle('results--perfect', perfect)
   byId('share').hidden = replaying
-  byId('export').hidden = replaying
+  byId('stats').hidden = replaying
+  if (!replaying) renderStats()
+  renderCountdown()
   byId('complete-heading').focus()
+}
+
+function renderStats() {
+  const dates = Object.keys(safeObject(store.read('stats', {})?.completed))
+  const stats = playerStats({ dates, days: calendar.days, readDay: date => store.read('day:' + date, []) })
+  const streak = dayStreak(dates, today())
+  const pair = (name, ...values) => {
+    const row = node('div')
+    row.append(node('dt', '', name), ...values)
+    return row
+  }
+  byId('stat-numbers').replaceChildren(...[['Days played', stats.days], ['Streak', streak],
+    ['Best streak', stats.best], ['Perfect sets', stats.perfectSets]].map(([name, value]) => pair(name, node('dd', '', value))))
+  const most = Math.max(1, ...stats.ratings.map(({ count }) => count))
+  byId('rating-counts').replaceChildren(...stats.ratings.map(({ name, count }) => {
+    const value = node('dd')
+    const bar = node('i')
+    bar.hidden = count === 0
+    bar.style.setProperty('--share', count / most)
+    value.append(bar, node('span', '', count))
+    return pair(name, value)
+  }))
+  byId('next-streak').textContent = streak ? `Come back tomorrow for a ${streak + 1}-day streak.` : ''
+}
+
+// Count down to the next set, then offer it.
+let countdownTimer
+function renderCountdown() {
+  clearTimeout(countdownTimer)
+  const waiting = !replaying && Boolean(day) && index >= day.puzzles.length
+  byId('next-set').hidden = !waiting
+  if (!waiting) return
+  const ready = !review && day.date !== today()
+  const left = nextPuzzleMidnight() - Date.now()
+  byId('next-time').textContent = ready ? 'New puzzles are ready.' : `Next puzzles in ${timeLeft(left)}`
+  byId('next-streak').hidden = ready
+  byId('play-today').hidden = !ready
+  if (!ready) countdownTimer = setTimeout(renderCountdown, left % 60000 || 60000)
 }
 
 function setReplay(active) {
@@ -476,7 +514,7 @@ async function load() {
   try {
     const response = await fetch('./calendar.json', { cache: 'no-cache' })
     if (!response.ok) throw new Error('Calendar fetch failed')
-    const calendar = await response.json()
+    calendar = await response.json()
     const requested = requestedDate ?? today()
     const selectedDay = calendar.days[requested]
     if (!selectedDay) {
@@ -527,7 +565,13 @@ hint.addEventListener('click', () => { void perform('hint') })
 next.addEventListener('click', () => {
   index += 1
   renderPuzzle()
-  if (index < day.puzzles.length) heading.focus()
+  if (index < day.puzzles.length) {
+    heading.focus()
+    return
+  }
+  if (replaying || !perfectSet(rounds, day.puzzles)) return
+  if (soundOn()) sound.win(RATINGS.length + 3, 0)
+  sparks(byId('results-string'), 50, 60, 40)
 })
 assist.checked = settings.assist === true
 contrast.checked = settings.contrast === true
@@ -611,6 +655,7 @@ byId('replay').addEventListener('click', () => {
   rounds = day.puzzles.map(freshRound)
   index = 0
   renderPuzzle()
+  renderCountdown()
   heading.focus()
 })
 byId('exit-replay').addEventListener('click', () => {
@@ -621,17 +666,17 @@ byId('exit-replay').addEventListener('click', () => {
   index = day.puzzles.length
   renderResults()
 })
-byId('export').addEventListener('click', () => {
-  void exportText(JSON.stringify(store.read('events', []), null, 2), 'Events copied.')
-})
-byId('open-today').addEventListener('click', () => {
-  if (pending) return
-  noteAbandonment()
-  void load()
-})
+for (const id of ['open-today', 'play-today']) {
+  byId(id).addEventListener('click', () => {
+    if (pending) return
+    noteAbandonment()
+    void load()
+  })
+}
 window.addEventListener('pagehide', noteAbandonment)
 function checkRollover() {
-  if (!review && day && day.date !== today()) byId('rollover').hidden = false
+  renderCountdown()
+  if (!review && day && day.date !== today() && byId('next-set').hidden) byId('rollover').hidden = false
 }
 document.addEventListener('visibilitychange', checkRollover)
 setInterval(checkRollover, 30_000)

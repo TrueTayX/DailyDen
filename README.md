@@ -55,7 +55,7 @@ Each puzzle in the day has its own bulb color, set by `data-lamp` in `style.css`
 
 New players start on a practice board (`tutorial.mjs`), which they can reopen from Help or Settings. The practice board and the animated examples in Help (`help.mjs`) are small working boards from `practice.mjs`, drawn with the same code as the daily puzzles (`panel.mjs`). They never touch daily progress or scores.
 
-The first press of each puzzle is a free test: the lights flip, then flip back, and the press is not counted. Boards with two patterns give one free test for round lights and one for square lights. A press that follows a hint or solves the board always counts. A Perfect set is four Perfect ratings.
+The first press of each puzzle is a free test: the lights flip, then flip back, and the press is not counted. Boards with two patterns give one free test for round lights and one for square lights. A press that follows a hint or solves the board always counts. A Perfect set is four Perfect ratings. `stats.mjs` works out a player's stats from the rounds saved on their device, so past days follow the current rating rules.
 
 Show highlights is a button beside Hint, and the game suggests it once a solve is three presses over par.
 
