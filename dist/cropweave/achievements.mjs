@@ -1,5 +1,5 @@
-import { compile, WATER } from './engine.mjs'
-import { versions } from './config.mjs'
+import { compile, WATER } from './engine.mjs?v=573ffc36ef'
+import { versions } from './config.mjs?v=573ffc36ef'
 
 const catalog = {
   Play: [

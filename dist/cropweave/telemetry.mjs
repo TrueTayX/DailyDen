@@ -1,4 +1,4 @@
-import { BETA } from './config.mjs'
+import { BETA } from './config.mjs?v=573ffc36ef'
 
 export function telemetry(store,puzzle,endpoint) {
   const buffer=[]

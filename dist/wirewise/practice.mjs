@@ -1,6 +1,6 @@
-import { asBits, asMask, cellCoordinates, cellsIn, flipSets } from './engine.mjs'
-import { lightShapes } from './lights.mjs'
-import { createAnimator, draw, makeLight, node, position, renderPanel } from './panel.mjs'
+import { asBits, asMask, cellCoordinates, cellsIn, flipSets } from './engine.mjs?v=573ffc36ef'
+import { lightShapes } from './lights.mjs?v=573ffc36ef'
+import { createAnimator, draw, makeLight, node, position, renderPanel } from './panel.mjs?v=573ffc36ef'
 
 // A small working board, separate from the daily puzzles and their scores.
 export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {

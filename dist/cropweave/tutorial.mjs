@@ -1,6 +1,6 @@
-import {score} from './engine.mjs'
-import {lesson,patch,practiceBoard} from './guidance.mjs'
-import {sprite} from './config.mjs'
+import {score} from './engine.mjs?v=573ffc36ef'
+import {lesson,patch,practiceBoard} from './guidance.mjs?v=573ffc36ef'
+import {sprite} from './config.mjs?v=573ffc36ef'
 
 export function setupTutorial(store,track) {
   const get=id=>document.getElementById(id)

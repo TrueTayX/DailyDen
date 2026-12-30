@@ -1,7 +1,7 @@
-import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs'
-import { asMask, asBits, hasBit } from './engine.mjs'
-import { solve } from './solver.mjs'
-import { lightShapes } from './lights.mjs'
+import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs?v=573ffc36ef'
+import { asMask, asBits, hasBit } from './engine.mjs?v=573ffc36ef'
+import { solve } from './solver.mjs?v=573ffc36ef'
+import { lightShapes } from './lights.mjs?v=573ffc36ef'
 
 // Keep the latest different presses of each light shape, newest first, so
 // trying round lights never pushes out what a square light showed.

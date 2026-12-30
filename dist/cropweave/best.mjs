@@ -1,4 +1,4 @@
-import {score, validLayout} from './engine.mjs'
+import {score, validLayout} from './engine.mjs?v=573ffc36ef'
 
 // Only complete farms compete. Keep the first layout in a tie.
 export function rememberBest(run,coins) {

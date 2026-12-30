@@ -1,9 +1,9 @@
-import { challengeForDay, challengeForPlaytest, countdown, formatDay, localDay, nextLocalMidnight } from './calendar.mjs'
-import { createStore, score, shareText } from './progress.mjs'
-import { playerProfile } from './profile.mjs'
-import { createAnalytics } from './analytics.mjs'
-import { sceneView } from './scenes.mjs'
-import { games } from './games.mjs'
+import { challengeForDay, challengeForPlaytest, countdown, formatDay, localDay, nextLocalMidnight } from './calendar.mjs?v=573ffc36ef'
+import { createStore, score, shareText } from './progress.mjs?v=573ffc36ef'
+import { playerProfile } from './profile.mjs?v=573ffc36ef'
+import { createAnalytics } from './analytics.mjs?v=573ffc36ef'
+import { sceneView } from './scenes.mjs?v=573ffc36ef'
+import { games } from './games.mjs?v=573ffc36ef'
 
 const icons = {
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',

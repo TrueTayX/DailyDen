@@ -1,5 +1,5 @@
-import { dayIndex } from './calendar.mjs'
-import { score, summarize } from './progress.mjs'
+import { dayIndex } from './calendar.mjs?v=573ffc36ef'
+import { score, summarize } from './progress.mjs?v=573ffc36ef'
 
 const achievements = [
   { title: 'First solve', description: 'Solve a daily puzzle.', earned: profile => profile.solved > 0 },

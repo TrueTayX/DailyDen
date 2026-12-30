@@ -1,4 +1,4 @@
-import { workshopScenes } from './workshop-scenes.mjs'
+import { workshopScenes } from './workshop-scenes.mjs?v=573ffc36ef'
 
 const colors = {
   violet: ['#6444c2', '#ede6fc', 1],

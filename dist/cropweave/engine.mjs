@@ -1,4 +1,4 @@
-import { versions, categories, STAR_PERCENTAGES } from './config.mjs'
+import { versions, categories, STAR_PERCENTAGES } from './config.mjs?v=573ffc36ef'
 
 export const EMPTY = -1, ROCK = -2, WATER = -3, VOID = -4
 const [WHEAT,CARROT,SUNFLOWER,HIVE,WELL,SCARECROW,BARN,CABBAGE,LAVENDER,COOP,PEAR,CORN,POND,MILL,MARKET] =

@@ -1,4 +1,4 @@
-import { GAME_NAME,GAME_URL } from './config.mjs'
+import { GAME_NAME,GAME_URL } from './config.mjs?v=573ffc36ef'
 
 export function puzzleForDay(days,date) {
   if (Object.hasOwn(days,date)) return days[date]

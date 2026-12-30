@@ -1,4 +1,4 @@
-import { cellCoordinates, cellsIn, hasBit } from './engine.mjs'
+import { cellCoordinates, cellsIn, hasBit } from './engine.mjs?v=573ffc36ef'
 
 const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a)
 
