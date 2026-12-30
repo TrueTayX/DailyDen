@@ -16,6 +16,7 @@
     <nav class="dashboard-nav" aria-label="Analytics views">
       <a id="home-view" href="./" aria-current="page">Homepage</a>
       <a id="crop-view" href="?game=cropweave">CropWeave</a>
+      <a id="wire-view" href="?game=wirewise">WireWise</a>
     </nav>
     <form id="login" class="surface" hidden>
       <label for="password">Dashboard password</label>
@@ -66,7 +67,7 @@
         <div class="breakdowns">
           <section class="surface">
             <h2>Funnel reach</h2>
-            <div id="crop-funnel"></div>
+            <div id="crop-funnel" class="funnel"></div>
             <p class="muted">Unique browsers at each stage in the selected dates. Starts and finishes can fall on different days.</p>
           </section>
           <section class="surface">
@@ -75,34 +76,34 @@
             <p id="crop-tracking" class="muted"></p>
           </section>
         </div>
-        <div id="crop-insights" hidden>
+        <div id="crop-insights" class="insights" hidden>
           <section class="surface"><h2>First visits and returns</h2><div id="crop-retention"></div></section>
           <section class="surface"><h2>Finished farms</h2><div id="crop-stars"></div></section>
           <section class="surface"><h2>Sharing and referrals</h2><div id="crop-sharing"></div></section>
         </div>
-        <section class="surface crop-daily">
+        <section class="surface full">
           <div class="daily-heading"><h2>Where players first found CropWeave</h2>
-            <button type="button" id="export-sources" hidden>Download source CSV</button>
+            <button type="button" id="crop-export-sources" hidden>Download source CSV</button>
           </div>
           <p class="muted">Each browser counts once per release under its original source. Started, finished and shared count visitors who took that action during the selected dates.</p>
-          <div id="crop-sources"></div>
+          <div id="crop-sources" class="wide"></div>
           <p class="muted">Next-day returns include only new visitors whose next full Pacific day has passed. A dash means no one is eligible yet.</p>
         </section>
-        <section class="surface crop-daily">
+        <section class="surface full">
           <div class="daily-heading"><h2>Daily results</h2>
-            <label>Show <select id="metric-group">
+            <label>Show <select id="crop-group">
               <option value="play">Players and play</option><option value="retention">Tutorial and returns</option>
               <option value="score">Scores and stars</option><option value="sharing">Sharing and referrals</option>
               <option value="all">All columns</option>
             </select></label>
           </div>
           <p class="muted">Select a date for button clicks. The daily CSV includes all columns.</p>
-          <div id="crop-daily"></div>
+          <div id="crop-daily" class="wide"></div>
         </section>
         <div class="breakdowns">
           <section class="surface">
             <h2>Button clicks</h2>
-            <label>Show clicks for <select id="button-day"><option value="">Entire date range</option></select></label>
+            <label>Show clicks for <select id="crop-button-day"><option value="">Entire date range</option></select></label>
             <div id="crop-buttons"></div>
           </section>
           <section class="surface">
@@ -113,6 +114,73 @@
             <p>New players are browsers first seen since tracking began. Reloads count once per day. Starts and finishes count once per browser per puzzle. Reopens count once per browser per puzzle per day.</p>
             <p>Share attempts include opening the device’s share sheet or copying a result. Share visits come from tagged result links. Achievement counts include eligible daily finishes during achievement testing. Golden farm counts include ties and scores above the best-known result.</p>
             <p>Gameplay in practice mode is excluded from starts and finishes. Practice and reveal actions have their own counts. Select <strong>Refresh</strong> to update the report.</p>
+          </section>
+        </div>
+      </div>
+      <div id="wire-report" hidden>
+        <div class="breakdowns">
+          <section class="surface">
+            <h2>How far players get</h2>
+            <div id="wire-funnel" class="funnel"></div>
+            <p class="muted">Each browser counts once per daily set. The biggest drop between two bars is where players stop.</p>
+          </section>
+          <section class="surface">
+            <h2>Daily players</h2>
+            <canvas id="wire-trend" height="168" aria-hidden="true"></canvas>
+            <p id="wire-tracking" class="muted"></p>
+          </section>
+        </div>
+        <div class="insights">
+          <section class="surface"><h2>First visits and returns</h2><div id="wire-retention"></div></section>
+          <section class="surface"><h2>Times and ratings</h2><div id="wire-ratings"></div></section>
+          <section class="surface"><h2>Sharing and referrals</h2><div id="wire-sharing"></div></section>
+        </div>
+        <section class="surface full">
+          <h2>The four puzzles compared</h2>
+          <p class="muted">Ratings, hints, highlights and restarts are shares of solved puzzles. Over par is the average. Offered is how often the game suggested highlights.</p>
+          <div id="wire-levels" class="wide"></div>
+        </section>
+        <section class="surface full">
+          <div class="daily-heading"><h2>Every puzzle</h2>
+            <button type="button" id="wire-export-puzzles" hidden>Download puzzle CSV</button>
+          </div>
+          <p class="muted">Look for a low solve rate or a lot of hints to find puzzles that were too hard.</p>
+          <div id="wire-puzzles" class="wide"></div>
+        </section>
+        <section class="surface full">
+          <div class="daily-heading"><h2>Where players first found WireWise</h2>
+            <button type="button" id="wire-export-sources" hidden>Download source CSV</button>
+          </div>
+          <p class="muted">Each browser counts once per release under its original source. Started means any puzzle, and finished means a whole set, during the selected dates.</p>
+          <div id="wire-sources" class="wide"></div>
+          <p class="muted">Next-day returns include only new visitors whose next full Pacific day has passed. A dash means no one is eligible yet.</p>
+        </section>
+        <section class="surface full">
+          <div class="daily-heading"><h2>Daily results</h2>
+            <label>Show <select id="wire-group">
+              <option value="play">Players and play</option><option value="retention">Tutorial and returns</option>
+              <option value="score">Ratings and help used</option><option value="sharing">Sharing and referrals</option>
+              <option value="all">All columns</option>
+            </select></label>
+          </div>
+          <p class="muted">Select a date for button clicks. The daily CSV includes all columns.</p>
+          <div id="wire-daily" class="wide"></div>
+        </section>
+        <div class="breakdowns">
+          <section class="surface">
+            <h2>Button clicks</h2>
+            <label>Show clicks for <select id="wire-button-day"><option value="">Entire date range</option></select></label>
+            <div id="wire-buttons"></div>
+          </section>
+          <section class="surface">
+            <h2>How to read these numbers</h2>
+            <p>A set is one day’s four puzzles. A puzzle starts with the first light pressed or hint used. Starts, solves and finished sets count once per browser. Practice replays are excluded and have their own count.</p>
+            <p>Times run from the first press or hint to the solve, including breaks. A set’s time starts with its first puzzle. The median is the middle time.</p>
+            <p>Over par is the number of counted presses above the fewest possible. A hint adds two. Free test presses are not counted.</p>
+            <p>Highlights offered counts puzzles where the game suggested highlights to a player who was well over par.</p>
+            <p>Tutorial counts cover the practice board that opens on a first visit. Day 1 and day 7 count new browsers that visited again exactly one or seven Pacific days later. Only fully elapsed return days count.</p>
+            <p>Share rate counts each finished set once if it was shared or copied, even on a later day. Share visits come from links in shared results.</p>
+            <p>Beta and Production count browsers separately. A dash means data is unavailable or nothing is eligible for the rate. Select <strong>Refresh</strong> to update the report.</p>
           </section>
         </div>
       </div>

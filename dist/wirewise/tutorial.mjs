@@ -51,7 +51,7 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
     board.mark({})
     board.win(cell, longest + 260)
     onWin(longest + 260)
-    record('tutorial_completed')
+    record('tour_complete')
     find('step').textContent = ''
     find('title').textContent = presses === LESSON.par ? 'Perfect! You found the shortest way.' : 'You did it!'
     find('text').textContent = 'Each daily puzzle hides a new pattern. Test it for free, then match the goal in as few presses as you can.'
@@ -96,7 +96,6 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
   })
   find('done').addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
-    if (!finished) record('tutorial_skipped')
     board.stop()
     onClose()
   })
@@ -117,6 +116,6 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
     show()
     dialog.showModal()
     board.focus(STEPS[0].press)
-    record('tutorial_started')
+    record('tour_start')
   }
 }

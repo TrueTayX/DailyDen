@@ -49,6 +49,15 @@ function validDay(day) {
 
 const cropSources = new Set(['lineup','share','reddit','facebook','google','bing','instagram',
   'discord','x','dailyden','newsletter','direct','other'])
+const wireLevelEvents = new Set(['start', 'solve', 'offer'])
+const wireSetEvents = new Set(['finish', 'reopen', 'replay', 'share_attempt', 'share_success', 'share_failure', ...wireLevelEvents])
+const wireEvents = new Set(['visit', 'tour_start', 'tour_complete', 'button', ...wireSetEvents])
+const wireButtons = new Set([
+  'help-button', 'settings-button', 'sound-button', 'restart', 'highlights', 'hint', 'next', 'share', 'replay',
+  'play-today', 'open-today', 'help-tutorial', 'settings-tutorial', 'tutorial-skip', 'tutorial-reset', 'tutorial-done',
+  'contrast', 'assist', 'vibration', 'reset-tips', 'exit-replay', 'dismiss-tip', 'rule-locked', 'rule-split', 'rule-wrap',
+  'help-example', 'close-help', 'close-settings-dialog', 'home', 'cropweave', 'sponsor', 'contact', 'privacy', 'about'
+])
 const cropMilestones = new Set(['start', 'finish', 'reopen', 'golden'])
 const cropEvents = new Set(['visit', 'share_visit', 'share_attempt', 'share_success', 'share_failure',
   'achievement', 'practice', 'reveal', 'button', 'tour_start', 'tour_complete', 'lineup_visit', 'image_save', ...cropMilestones])
@@ -124,6 +133,147 @@ async function storeCropEvents(request, env) {
     console.error(JSON.stringify({ event: 'cropweave_analytics_write_failed' }))
     return json({ error: 'Analytics unavailable.' }, 503)
   }
+}
+
+const count = (value, max) => Number.isInteger(value) && value >= 0 && value <= max
+
+function validWireEvent(event, day) {
+  if (!event || typeof event.id !== 'string' || !uuid.test(event.id) || !wireEvents.has(event.kind)) return false
+  const { kind, puzzle, level } = event
+  if (kind === 'visit') return cropSources.has(event.source)
+  if (kind === 'button') return wireButtons.has(event.detail)
+  if (wireSetEvents.has(kind) && (typeof puzzle !== 'string' || !validDay(puzzle) || puzzle > day)) return false
+  if (wireLevelEvents.has(kind) && !(count(level, 4) && level > 0)) return false
+  if (kind === 'solve') return count(event.rating, 3) && count(event.over, 9999) && count(event.hints, 9999) &&
+    count(event.restarts, 9999) && typeof event.highlights === 'boolean'
+  if (kind === 'finish') return typeof event.perfect === 'boolean' && count(event.over, 99999)
+  if (kind === 'share_success') return ['native', 'copy'].includes(event.detail)
+  return true
+}
+
+async function storeWireEvents(request, env) {
+  const input = await readJSON(request.body, 8192)
+  const day = dayFormat.format(new Date())
+  if (!input || typeof input.beta !== 'boolean' || typeof input.visitor !== 'string' || !uuid.test(input.visitor) ||
+      !Array.isArray(input.events) || !input.events.length || input.events.length > 16 ||
+      !input.events.every(event => validWireEvent(event, day))) return json({ error: 'Invalid event batch.' }, 400)
+
+  const hash = await crypto.subtle.digest('SHA-256', encoder.encode('wirewise:' + input.visitor))
+  const visitor = (input.beta ? '' : 'live/') + Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+  try {
+    const db = env.HOME_ANALYTICS
+    const statements = []
+    function add(kind, dedup, { detail = '', puzzle = null, level = null, rating = null, over = null,
+      seconds = null, hints = null, restarts = null, highlights = null } = {}) {
+      statements.push(db.prepare(`INSERT OR IGNORE INTO wirewise_activity
+        (event_key, day, visitor, kind, detail, puzzle, level, rating, over_par, seconds, hints, restarts, highlights)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(`${visitor}:${kind}:${dedup}`, day, visitor, kind, detail, puzzle, level, rating, over, seconds, hints, restarts, highlights))
+    }
+    for (const event of input.events) {
+      const { kind, id, puzzle, level } = event
+      const seconds = count(event.seconds, 604800) ? event.seconds : null
+      if (kind === 'visit') {
+        statements.push(db.prepare(`INSERT INTO wirewise_visitors (visitor, first_day) VALUES (?, ?)
+          ON CONFLICT(visitor) DO UPDATE SET first_day = MIN(first_day, excluded.first_day)`).bind(visitor, day))
+        add(kind, day, { detail: event.source })
+      } else if (kind === 'solve') {
+        add(kind, puzzle + ':' + level, { puzzle, level, seconds, rating: event.rating, over: event.over,
+          hints: event.hints, restarts: event.restarts, highlights: Number(event.highlights) })
+      } else if (kind === 'finish') {
+        add(kind, puzzle, { puzzle, seconds, over: event.over, detail: event.perfect ? 'perfect' : '' })
+      } else if (wireLevelEvents.has(kind)) add(kind, puzzle + ':' + level, { puzzle, level })
+      else if (kind === 'reopen') add(kind, day + ':' + puzzle, { puzzle })
+      else if (kind === 'tour_start' || kind === 'tour_complete') add(kind, 'first')
+      else {
+        add(kind, id, { detail: ['button', 'share_success'].includes(kind) ? event.detail : '', puzzle: wireSetEvents.has(kind) ? puzzle : null })
+        if (kind === 'share_success') add('shared_set', puzzle, { puzzle })
+      }
+    }
+    await db.batch(statements)
+    return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
+  } catch {
+    console.error(JSON.stringify({ event: 'wirewise_analytics_write_failed' }))
+    return json({ error: 'Analytics unavailable.' }, 503)
+  }
+}
+
+async function wireReport(db, from, to, today, release) {
+  if (!['all', 'beta', 'production'].includes(release)) return json({ error: 'Unknown release.' }, 400)
+  const filter = release === 'all' ? '1' : release === 'production' ? "e.visitor GLOB 'live/*'" : "e.visitor NOT GLOB 'live/*'"
+  const range = `e.day BETWEEN ? AND ? AND ${filter}`
+  const back = (row, first, n) => `EXISTS(SELECT 1 FROM wirewise_activity r
+    WHERE r.event_key=${row}.visitor||':visit:'||date(${first},'+${n} days'))`
+  // A cohort matures only after its entire return day has elapsed.
+  const retention = n => `SUM(CASE WHEN kind='visit' AND e.day=v.first_day AND date(e.day,'+${n} days')<'${today}'
+    THEN ${back('e', 'e.day', n)} END) AS retained_${n}`
+  const solves = [1, 2, 3, 4].map(n => `SUM(kind='solve' AND level=${n}) AS solved_${n}`).join(', ')
+  const ratings = ['perfect', 'great', 'good', 'solved'].map((name, i) => `SUM(kind='solve' AND rating=${i}) AS ${name}`).join(', ')
+  // The median of each group, and of the whole range under a null group.
+  const median = (kind, group) => `WITH times AS (
+      SELECT ${group} AS part, seconds FROM wirewise_activity e WHERE kind='${kind}' AND seconds IS NOT NULL AND ${range}
+    ), ranked AS (
+      SELECT part, seconds, ROW_NUMBER() OVER (PARTITION BY part ORDER BY seconds) AS pos, COUNT(*) OVER (PARTITION BY part) AS n
+      FROM (SELECT part, seconds FROM times UNION ALL SELECT NULL, seconds FROM times)
+    ) SELECT part, AVG(seconds) AS seconds FROM ranked WHERE pos IN ((n+1)/2, (n+2)/2) GROUP BY part`
+  const play = `SUM(kind='start') AS starts, SUM(kind='solve') AS solves, ${ratings},
+    ROUND(AVG(CASE WHEN kind='solve' THEN over_par END), 1) AS over_par,
+    SUM(kind='solve' AND hints>0) AS hinted, SUM(kind='solve' AND restarts>0) AS restarted,
+    SUM(kind='solve' AND highlights=1) AS highlighted, SUM(kind='offer') AS offers`
+
+  const queries = [
+    `SELECT e.day, SUM(kind='visit') AS players,
+      SUM(kind='visit' AND v.first_day=e.day) AS new_players, SUM(kind='visit' AND v.first_day<e.day) AS returning_players,
+      SUM(kind='start' AND level=1) AS sets_started, SUM(kind='finish') AS sets_finished, ${solves},
+      SUM(kind='finish' AND detail='perfect') AS perfect_sets, ${play},
+      ${retention(1)}, ${retention(7)},
+      SUM(kind='tour_start') AS tour_starts,
+      SUM(kind='tour_start' AND EXISTS(SELECT 1 FROM wirewise_activity c
+        WHERE c.event_key=e.visitor||':tour_complete:first')) AS tour_completions,
+      SUM(kind='share_attempt') AS shares, SUM(kind='share_success') AS shared, SUM(kind='share_failure') AS share_failures,
+      SUM(kind='share_success' AND detail='native') AS native_shares, SUM(kind='share_success' AND detail='copy') AS copies,
+      SUM(kind='finish' AND EXISTS(SELECT 1 FROM wirewise_activity s
+        WHERE s.event_key=e.visitor||':shared_set:'||e.puzzle)) AS shared_sets,
+      SUM(kind='visit' AND detail='share') AS share_visits, SUM(kind='visit' AND detail='lineup') AS lineup_visits,
+      SUM(kind='reopen') AS reopens, SUM(kind='replay') AS replays
+      FROM wirewise_activity e LEFT JOIN wirewise_visitors v USING(visitor)
+      WHERE ${range} GROUP BY e.day ORDER BY e.day DESC`,
+    `SELECT level, ${play} FROM wirewise_activity e WHERE level IS NOT NULL AND ${range} GROUP BY level ORDER BY level`,
+    `SELECT puzzle, level, ${play} FROM wirewise_activity e WHERE level IS NOT NULL AND ${range}
+      GROUP BY puzzle, level ORDER BY puzzle DESC, level`,
+    `SELECT day, detail AS button, COUNT(*) AS clicks, COUNT(DISTINCT visitor) AS browsers
+      FROM wirewise_activity e WHERE kind='button' AND ${range} GROUP BY day, detail ORDER BY day DESC, clicks DESC, button`,
+    `SELECT COUNT(DISTINCT visitor) AS browsers FROM wirewise_activity e WHERE kind='visit' AND ${range}`,
+    median('finish', 'day'),
+    median('solve', 'level'),
+    // Attribute each active browser once, to its first recorded visit even when that is outside the range.
+    `WITH active AS (
+       SELECT e.visitor, MIN(CASE WHEN kind='visit' THEN day END) AS first_active, MAX(kind='start') AS started,
+         MAX(kind='finish') AS finished, MAX(kind='share_success') AS shared
+       FROM wirewise_activity e WHERE ${range} AND kind IN ('visit','start','finish','share_success')
+       GROUP BY e.visitor HAVING MAX(kind='visit')
+     ), attributed AS (
+       SELECT a.*, v.first_day, v.first_day=first_active AS is_new, COALESCE(f.detail,'untracked') AS source,
+         v.first_day=first_active AND date(v.first_day,'+1 day')<'${today}' AS eligible
+       FROM active a JOIN wirewise_visitors v USING(visitor)
+       LEFT JOIN wirewise_activity f ON f.event_key=a.visitor||':visit:'||v.first_day
+     )
+     SELECT source, COUNT(*) AS visitors, SUM(is_new) AS new_players, SUM(started) AS started, SUM(finished) AS finished,
+       SUM(shared) AS shared, SUM(eligible) AS eligible,
+       SUM(eligible AND ${back('a', 'a.first_day', 1)}) AS returned
+     FROM attributed a GROUP BY source ORDER BY visitors DESC, source`
+  ]
+  const [daily, levels, puzzles, buttons, browsers, setTimes, solveTimes, referrals, tracking] = await db.batch([
+    ...queries.map(query => db.prepare(query).bind(from, to)),
+    db.prepare(`SELECT MIN(first_day) AS first_day FROM wirewise_visitors e WHERE ${filter}`)
+  ])
+  const setMedian = new Map(setTimes.results.map(row => [row.part, row.seconds]))
+  const levelMedian = new Map(solveTimes.results.map(row => [row.part, row.seconds]))
+  return json({ game: 'wirewise', from, to, today, release, medianSeconds: setMedian.get(null) ?? null,
+    browsers: browsers.results[0].browsers, trackingSince: tracking.results[0]?.first_day ?? null,
+    daily: daily.results.map(row => ({ ...row, median_seconds: setMedian.get(row.day) ?? null })),
+    levels: levels.results.map(row => ({ ...row, median_seconds: levelMedian.get(row.level) ?? null })),
+    puzzles: puzzles.results, buttons: buttons.results, referrals: referrals.results })
 }
 
 async function cropReport(db, from, to, today, release) {
@@ -249,6 +399,7 @@ async function dashboard(request, env, url, action) {
 
   try {
     if (url.searchParams.get('game') === 'cropweave') return await cropReport(env.HOME_ANALYTICS, from, to, today, url.searchParams.get('release') || 'all')
+    if (url.searchParams.get('game') === 'wirewise') return await wireReport(env.HOME_ANALYTICS, from, to, today, url.searchParams.get('release') || 'all')
     const queries = [
       'SELECT * FROM homepage_daily WHERE day BETWEEN ? AND ? ORDER BY day',
       'SELECT source, SUM(unique_browsers) AS browser_days, SUM(page_views) AS page_views FROM homepage_referrals WHERE day BETWEEN ? AND ? GROUP BY source ORDER BY page_views DESC, source',
@@ -261,7 +412,7 @@ async function dashboard(request, env, url, action) {
       clicks: clicks.results, dailyClickers: dailyClickers.results })
   } catch {
     console.error(JSON.stringify({ event: 'homepage_analytics_report_failed' }))
-    return json({ error: 'Report unavailable. Check the D1 binding and homepage migration.' }, 503)
+    return json({ error: 'Report unavailable. Check the D1 binding and the migration for this report.' }, 503)
   }
 }
 
@@ -273,11 +424,12 @@ export default {
     if (request.method !== 'POST') return respond(405)
     if (request.headers.get('Origin') !== origin) return respond(403)
     const action = url.searchParams.get('action')
-    if (action && action !== 'cropweave') return dashboard(request, env, url, action)
+    if (action && !['cropweave', 'wirewise'].includes(action)) return dashboard(request, env, url, action)
     if (request.headers.get('Sec-GPC') === '1' || request.headers.get('DNT') === '1') return respond(204)
     if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return respond(415)
 
     if (action === 'cropweave') return storeCropEvents(request, env)
+    if (action === 'wirewise') return storeWireEvents(request, env)
     const event = await readJSON(request.body)
     if (!event || typeof event.visitor !== 'string' || !uuid.test(event.visitor) ||
         typeof event.source !== 'string' || (!sources.has(event.source) && !/^web:[a-z0-9.-]{1,253}$/.test(event.source)) ||

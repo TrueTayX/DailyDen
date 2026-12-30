@@ -57,3 +57,21 @@ Use links like `https://dailyden.games/cropweave/?from=reddit`. Shared results u
 The source table groups visitors by their first recorded visit per release, including when that visit preceded the report dates. The daily visit key keeps the first source on repeat visits. Earlier visits without a source remain separate. Each visitor counts once per action in the date range, including successful copies and native shares under Shared. Next-day returns follow the same eligibility rule as the main report. Lineup and shared-link visit totals still measure incoming visits by day.
 
 Deploy the updated single-file Worker using the existing binding and secret. No migration is required. Older Workers accept visits but ignore the new source field.
+
+## Add WireWise to an existing dashboard
+
+1. In the `dailyden-analytics` D1 Console, run [the WireWise migration](migrations/0003_wirewise.sql). It only adds new tables.
+2. Replace the code for `dailyden-home-analytics` with the updated [worker.mjs](worker.mjs) and deploy. Keep the existing `HOME_ANALYTICS` binding, dashboard secret, and route.
+3. Play WireWise with browser privacy signals off and open the [WireWise report](https://dailyden.games/analytics/?game=wirewise) under the same sign-in.
+
+Until both steps are done the game works normally, its events are dropped, and the WireWise tab shows a notice. The homepage and CropWeave reports are unaffected.
+
+## WireWise metrics
+
+* A set is one day's four puzzles. Starts and solves count once per browser per puzzle, and finished sets once per browser. A start is the first light pressed or hint used. Practice replays are excluded and have their own count.
+* Each solve stores the rating, presses over par, hints, restarts, whether highlights were used, and elapsed seconds. Free test presses are not part of the press count. Times include breaks, and times over seven days are excluded from the medians.
+* `offer` counts puzzles where the game suggested highlights to a player who was well over par.
+* Tutorial counts use the practice board that opens on a first visit. Opening it again from Help or Settings is counted only as a button click.
+* Sources, return rates, releases and share rates follow the CropWeave rules above. Shared results link to `/wirewise/?ref=share`.
+* `BETA` in `apps/crosswired/public/config.mjs` sets the release. Setting it to `false` at launch gives every browser a fresh first visit under Production.
+* The game's button names in `apps/crosswired/public/buttons.mjs` must also be in `wireButtons` in the Worker. The Worker rejects a batch that contains a name it does not know, so deploy the Worker before a game version with a new button. A test compares the two lists.

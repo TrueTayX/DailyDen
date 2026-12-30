@@ -1,6 +1,7 @@
 export const GAME_ID = 'crosswired'
 export const GAME_SLUG = 'wirewise'
 export const GAME_NAME = 'WireWise'
+export const BETA = true
 export const TIME_ZONE = 'America/Los_Angeles'
 export const EPOCH = '2026-11-23'
 export const GENERATOR = '1.0.0'

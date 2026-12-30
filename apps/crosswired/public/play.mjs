@@ -1,5 +1,7 @@
 import { getPuzzleDate, dayStreak, nextPuzzleMidnight, gameStorage, copyText } from '../assets/game-daily.mjs'
-import { GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
+import { gameAnalytics, referralSource } from '../assets/game-analytics.mjs'
+import { buttonName } from './buttons.mjs'
+import { BETA, GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
 import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
 import { applyMove, freshRound, isFreeTest, perfectSet, rating, restoreRound, shareResult } from './game.mjs'
 import { lightShapes } from './lights.mjs'
@@ -47,7 +49,7 @@ const today = () => getPuzzleDate()
 const safeObject = value => value && !Array.isArray(value) && typeof value === 'object' ? value : {}
 let settings = safeObject(store.read('settings', {}))
 let calendar, day, rounds, index, columns, cells, selected = 0, pending = false
-let abandoned = false
+let firstTour = false
 let offeredFor = null
 let test = null // A free test on show: the bits it lights, and the timer that puts them back.
 let testNote = false
@@ -82,15 +84,13 @@ function readRounds() {
   return day.puzzles.map((puzzle, i) => restoreRound(puzzle, saved?.[i]))
 }
 
-function record(event, detail = {}) {
-  if (review || replaying) return
-  const previous = store.read('events', [])
-  store.write('events', [...(Array.isArray(previous) ? previous.slice(-249) : []), { event, day: day.date, ...detail }])
-}
+store.remove('events') // Left over from the local beta log.
+const track = gameAnalytics(GAME_SLUG, { beta: BETA, off: review, buttonName })
+let source = referralSource(location.href, document.referrer)
 
-function fields(round, puzzle) {
-  return { index: puzzle.index, presses: round.presses, par: puzzle.par, restarts: round.restarts,
-    hintUsed: round.hints > 0, assistUsed: round.assisted }
+// Practice replays stay out of the daily numbers.
+function record(kind, detail = {}) {
+  if (!replaying) track(kind, { puzzle: day.date, ...detail })
 }
 
 function renderMechanicTips() {
@@ -175,16 +175,12 @@ function showMechanicTips() {
   tipAnnouncement.textContent = visibleTips.map(({ text }) => text).join(' ')
   for (const { id } of visibleTips) {
     store.write('seen:' + id, true)
-    record('tip_shown', { mechanic: id, index: puzzle.index })
   }
 }
 
-function dismissMechanicTips(reason) {
+function dismissMechanicTips() {
   if (!visibleTips.length) return
   const restoreFocus = mechanicTip.contains(document.activeElement)
-  for (const { id } of visibleTips) {
-    record('tip_dismissed', { mechanic: id, index: day.puzzles[index].index, reason })
-  }
   visibleTips = []
   renderMechanicTips()
   tipAnnouncement.textContent = ''
@@ -269,7 +265,7 @@ function refreshBoard() {
   highlights.parentElement.classList.toggle('actions--stuck', stuck)
   if (stuck && offeredFor !== puzzle.id) {
     offeredFor = puzzle.id
-    record('highlights_offered', { index: puzzle.index })
+    record('offer', { level: index + 1 })
   }
   hint.hidden = solved
   hint.disabled = suggestion != null
@@ -291,7 +287,6 @@ function renderPuzzle() {
   const round = rounds[index]
   columns = flipSets(puzzle)
   selected = round.suggestion ?? columns.findIndex(column => column !== null)
-  abandoned = false
   animator.settle()
   shell.dataset.lamp = index + 1
   byId('complete').hidden = true
@@ -344,6 +339,8 @@ function renderPuzzle() {
   refreshBoard()
 }
 
+const secondsSince = start => start ? Math.max(0, Math.round((Date.now() - start) / 1000)) : undefined
+
 async function perform(type, cell) {
   if (pending || !day?.puzzles[index]) return
   pending = true
@@ -355,7 +352,7 @@ async function perform(type, cell) {
       refreshBoard()
       return
     }
-    const after = type === 'assist' ? { ...before, assisted: true } : applyMove(before, puzzle, columns, type, cell)
+    let after = type === 'assist' ? { ...before, assisted: true } : applyMove(before, puzzle, columns, type, cell)
     if (after === before) {
       refreshBoard()
       if (type === 'hint' && before.suggestion == null) announcement.textContent = 'No hint is available for this board.'
@@ -363,6 +360,11 @@ async function perform(type, cell) {
     }
     endTest()
     const free = type === 'press' && isFreeTest(before, puzzle, columns, cell)
+    // Time runs from the first press or hint. Rounds begun before timing have no start.
+    if ((type === 'press' || type === 'hint') && !('startedAt' in before)) {
+      after = { ...after, startedAt: before.presses || before.tested.length ? null : Date.now() }
+      record('start', { level: index + 1 })
+    }
     rounds[index] = after
     if (!replaying) store.write('day:' + day.date, rounds)
     if (type === 'hint') selected = after.suggestion
@@ -377,7 +379,7 @@ async function perform(type, cell) {
     refreshBoard()
     if (type === 'restart') announcement.textContent = 'Board restored. Press count kept.'
     if (type === 'press') {
-      dismissMechanicTips('press')
+      dismissMechanicTips()
       announceFlips(columns[cell], free ? 'Free test. These lights flipped, and will flip back:' : 'Flipped:', puzzle.size)
       vibrate(12)
       if (soundOn()) {
@@ -392,14 +394,20 @@ async function perform(type, cell) {
       cells[selected].focus({ preventScroll: true })
     }
     if (after.bits === puzzle.goal.bits) {
-      record('puzzle_completed', { ...fields(after, puzzle), rating: rating(after, puzzle) })
+      record('solve', {
+        level: index + 1, rating: RATINGS.indexOf(rating(after, puzzle)), over: after.presses - puzzle.par,
+        hints: after.hints, restarts: after.restarts, highlights: after.assisted, seconds: secondsSince(after.startedAt),
+      })
       if (!replaying && rounds.every((round, i) => round.bits === day.puzzles[i].goal.bits)) {
         const stats = safeObject(store.read('stats', {}))
         const completed = safeObject(stats.completed)
         if (!completed[day.date]) {
           completed[day.date] = { perfect: perfectSet(rounds, day.puzzles) }
           store.write('stats', { completed })
-          record('day_completed')
+          record('finish', {
+            perfect: perfectSet(rounds, day.puzzles), seconds: secondsSince(rounds[0].startedAt),
+            over: rounds.reduce((sum, round, i) => sum + round.presses - day.puzzles[i].par, 0),
+          })
         }
       }
       if (current) celebrate(cell, puzzle, current.longest + 260, rating(after, puzzle))
@@ -488,18 +496,22 @@ function setReplay(active) {
 async function exportText(text, success, share = false) {
   const status = byId('share-status')
   const manual = byId('manual-copy')
+  if (share) record('share_attempt')
   if (share && navigator.share) {
     try {
       await navigator.share({ text })
       manual.hidden = true
       status.textContent = 'Result shared.'
+      record('share_success', { detail: 'native' })
       return
     } catch (error) { if (error.name === 'AbortError') return }
   }
   if (await copyText(text)) {
     manual.hidden = true
     status.textContent = success
+    if (share) record('share_success', { detail: 'copy' })
   } else {
+    if (share) record('share_failure')
     manual.hidden = false
     manual.value = text
     manual.focus()
@@ -535,7 +547,13 @@ async function load() {
     byId('day-number').textContent = `#${day.number}`
     byId('day-label').textContent = label
     renderPuzzle()
-    if (!settings.introSeen && index === 0 && !review) openTutorial()
+    track('visit', { source })
+    source = 'direct'
+    if (index === day.puzzles.length) record('reopen')
+    if (!settings.introSeen && index === 0 && !review) {
+      firstTour = true
+      openTutorial()
+    }
   } catch {
     byId('loading').textContent = 'The puzzles couldn’t load.'
     byId('rollover').hidden = false
@@ -546,15 +564,6 @@ async function load() {
 function markIntroSeen() {
   settings = { ...settings, introSeen: true }
   store.write('settings', settings)
-}
-
-function noteAbandonment() {
-  if (replaying || !day || index >= day.puzzles.length || abandoned) return
-  const round = rounds[index]
-  const puzzle = day.puzzles[index]
-  if (round.bits === puzzle.goal.bits || !(round.presses || round.restarts)) return
-  abandoned = true
-  record('puzzle_abandoned', fields(round, puzzle))
 }
 
 restart.addEventListener('click', () => { void perform('restart') })
@@ -611,17 +620,17 @@ soundButton.addEventListener('click', () => {
   soundButton.setAttribute('aria-pressed', String(soundOn()))
   if (soundOn()) sound.hint()
 })
-byId('dismiss-tip').addEventListener('click', () => dismissMechanicTips('got_it'))
+byId('dismiss-tip').addEventListener('click', dismissMechanicTips)
 byId('play').addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !visibleTips.length) return
   event.preventDefault()
-  dismissMechanicTips('escape')
+  dismissMechanicTips()
 })
 byId('reset-tips').addEventListener('click', () => {
   for (const { id } of mechanics) store.remove('seen:' + id)
   settingsDialog.close()
   if (!day?.puzzles[index]) return
-  dismissMechanicTips('reset')
+  dismissMechanicTips()
   showMechanicTips()
 })
 byId('settings-button').addEventListener('click', () => settingsDialog.showModal())
@@ -632,8 +641,12 @@ const openTutorial = setupTutorial(byId('tutorial'), {
     if (soundOn()) sound.press(flips)
   },
   onWin: delay => { if (soundOn()) sound.win(6, delay) },
-  record: event => { if (day) record(event) },
-  onClose: markIntroSeen,
+  // Count only the tour that opens by itself, not later practice.
+  record: event => { if (firstTour) track(event) },
+  onClose: () => {
+    firstTour = false
+    markIntroSeen()
+  },
 })
 byId('help-button').addEventListener('click', openHelp)
 byId('help-tutorial').addEventListener('click', () => {
@@ -645,12 +658,12 @@ byId('settings-tutorial').addEventListener('click', () => {
   openTutorial()
 })
 byId('share').addEventListener('click', () => {
-  record('share_clicked')
-  const url = new URL(`/${GAME_SLUG}/`, 'https://dailyden.games').href
+  const url = new URL(`/${GAME_SLUG}/?ref=share`, 'https://dailyden.games').href
   void exportText(shareResult(GAME_NAME, day, rounds, url), 'Result copied.', true)
 })
 byId('replay').addEventListener('click', () => {
   if (pending) return
+  record('replay')
   setReplay(true)
   rounds = day.puzzles.map(freshRound)
   index = 0
@@ -669,11 +682,9 @@ byId('exit-replay').addEventListener('click', () => {
 for (const id of ['open-today', 'play-today']) {
   byId(id).addEventListener('click', () => {
     if (pending) return
-    noteAbandonment()
     void load()
   })
 }
-window.addEventListener('pagehide', noteAbandonment)
 function checkRollover() {
   renderCountdown()
   if (!review && day && day.date !== today() && byId('next-set').hidden) byId('rollover').hidden = false

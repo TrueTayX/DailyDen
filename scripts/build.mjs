@@ -38,6 +38,7 @@ try {
   await mkdir(assets, { recursive: true })
   await cp(join(shell, 'footer.css'), join(assets, 'daily-den-footer.css'))
   await cp(join(root, 'packages/game/daily.mjs'), join(assets, 'game-daily.mjs'))
+  await cp(join(root, 'packages/game/analytics.mjs'), join(assets, 'game-analytics.mjs'))
   const footerPages = {
     'index.html': 'Daily Den feedback',
     'privacy.html': 'Daily Den privacy question',
