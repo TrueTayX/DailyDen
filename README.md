@@ -53,6 +53,8 @@ Square and round light shapes are reserved for Split. A Split partition assigns 
 
 Each puzzle in the day has its own bulb color, set by `data-lamp` in `style.css`. High contrast uses one color. Pressing a light draws wires to the lights it flips. `wires.mjs` works out their routes, and `effects.mjs` has the optional sound, vibration, and sparks. Reduced motion shows the wires without animation. The B612 font is self-hosted under the license in `public/fonts/`.
 
+New players start on a practice board (`tutorial.mjs`), which they can reopen from Help or Settings. The practice board and the animated examples in Help (`help.mjs`) are small working boards from `practice.mjs`, drawn with the same code as the daily puzzles (`panel.mjs`). They never touch daily progress or scores. Show highlights is a button beside Hint, and the game suggests it once a solve is three presses over par.
+
 The goal thumbnail uses the board’s light shapes at the same positions, with filled lights for on and hollow lights for off. Board labels identify each light as square or round before announcing its state.
 
 Homepage tracking and private D1 reports have a separate [setup guide](apps/home-analytics/README.md).

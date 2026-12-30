@@ -436,7 +436,8 @@ dialog::backdrop {background:#152c25a6;backdrop-filter:blur(3px)}
   width:21px;height:21px;background:currentColor;mask:center/contain no-repeat;
 }
 .toolbar-trophy {mask-image:url('./art/achievements/trophy.png')}
-.toolbar-gear {mask-image:url('./art/achievements/gear.png')}
+/* The gear image has wide margins, so scale it to match the trophy. */
+.toolbar-gear {mask-image:url('./art/achievements/gear.png');mask-size:140%}
 #achievements-button {color:#875c28}
 #settings,#achievements {border-top:6px solid var(--forest)}
 #settings label {
