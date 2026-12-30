@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { cp, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GAME_ID as CROSSWIRED, GAME_SLUG as WIREWISE } from '../apps/crosswired/public/config.mjs'
@@ -57,6 +58,21 @@ try {
     await writeFile(path, html
       .replace('</head>', '  <link rel="stylesheet" href="/assets/daily-den-footer.css">\n</head>')
       .replace(slot, footerHtml))
+  }
+
+  // Browsers may keep scripts and styles for hours. Give their addresses a version
+  // that changes with their contents, so a page never mixes old and new files.
+  const code = (await readdir(staging, { recursive: true }))
+    .filter(path => /\.(html|mjs|css)$/.test(path) && !path.startsWith('fernwater')).sort()
+  const hash = createHash('sha256')
+  for (const path of code) if (!path.endsWith('.html')) hash.update(path).update(await readFile(join(staging, path)))
+  const version = hash.digest('hex').slice(0, 10)
+  const reference = /(\b(?:from|import)\s*\(?\s*|\b(?:src|href)=)(["'])((?!https?:)[^"'?\s]+\.(?:mjs|css))\2/g
+  for (const path of code) {
+    const file = join(staging, path)
+    const text = (await readFile(file, 'utf8')).replace(reference, `$1$2$3?v=${version}$2`)
+    if (/["'][^"'?\s]+\.mjs["']/.test(text)) throw new Error('Unversioned script in ' + path)
+    await writeFile(file, text)
   }
 
   // Cloudflare Pages reads _headers only at the upload root.

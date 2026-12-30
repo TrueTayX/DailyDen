@@ -1,4 +1,4 @@
-import { BETA } from './config.mjs'
+import { BETA } from './config.mjs?v=573ffc36ef'
 
 // Only send a recognized label, never the URL or arbitrary campaign text.
 const tags = new Map([

@@ -1,5 +1,5 @@
-import {GAME_NAME,GAME_URL} from './config.mjs'
-import {challenge,coinText} from './daily.mjs'
+import {GAME_NAME,GAME_URL} from './config.mjs?v=573ffc36ef'
+import {challenge,coinText} from './daily.mjs?v=573ffc36ef'
 
 // Only public result fields go into the picture. Never draw the player's board.
 export async function drawCard(canvas,day,result,rule) {

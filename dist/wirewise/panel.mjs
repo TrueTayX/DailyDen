@@ -1,6 +1,6 @@
-import { calm, sparks } from './effects.mjs'
-import { cellCoordinates, cellsIn, hasBit } from './engine.mjs'
-import { wiresFor } from './wires.mjs'
+import { calm, sparks } from './effects.mjs?v=573ffc36ef'
+import { cellCoordinates, cellsIn, hasBit } from './engine.mjs?v=573ffc36ef'
+import { wiresFor } from './wires.mjs?v=573ffc36ef'
 
 export function node(tag, className, text) {
   const el = document.createElement(tag)

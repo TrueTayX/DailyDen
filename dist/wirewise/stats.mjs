@@ -1,5 +1,5 @@
-import { RATINGS } from './config.mjs'
-import { perfectSet, rating, restoreRound } from './game.mjs'
+import { RATINGS } from './config.mjs?v=573ffc36ef'
+import { perfectSet, rating, restoreRound } from './game.mjs?v=573ffc36ef'
 
 export function longestStreak(dates) {
   let previous = -Infinity, run = 0, best = 0

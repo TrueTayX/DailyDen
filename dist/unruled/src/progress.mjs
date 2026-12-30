@@ -1,4 +1,4 @@
-import { dayIndex } from './calendar.mjs'
+import { dayIndex } from './calendar.mjs?v=573ffc36ef'
 
 export function start(challenge) {
   return {

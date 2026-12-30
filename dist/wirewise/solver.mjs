@@ -1,4 +1,4 @@
-import { bit, hasBit, countBits } from './engine.mjs'
+import { bit, hasBit, countBits } from './engine.mjs?v=573ffc36ef'
 
 export function solve(columns, target, maxNullity = Infinity) {
   const n = columns.length

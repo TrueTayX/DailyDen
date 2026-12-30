@@ -1,8 +1,8 @@
-import { asBits, asMask, cellsIn, flipSets, hasBit } from './engine.mjs'
-import { miniature } from './panel.mjs'
-import { createPracticeBoard } from './practice.mjs'
-import { solve } from './solver.mjs'
-import { STAMPS } from './stamps.mjs'
+import { asBits, asMask, cellsIn, flipSets, hasBit } from './engine.mjs?v=573ffc36ef'
+import { miniature } from './panel.mjs?v=573ffc36ef'
+import { createPracticeBoard } from './practice.mjs?v=573ffc36ef'
+import { solve } from './solver.mjs?v=573ffc36ef'
+import { STAMPS } from './stamps.mjs?v=573ffc36ef'
 
 const picture = '#.##.#.#.'
 export const LESSON = {

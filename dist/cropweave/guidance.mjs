@@ -1,4 +1,4 @@
-import {compile, EMPTY, score} from './engine.mjs'
+import {compile, EMPTY, score} from './engine.mjs?v=573ffc36ef'
 
 // The practice patch always uses standard rules, independent of today's card.
 export const patch=compile({rulesVersion:'1.0',ruleCard:'standard',plot:{size:3},hand:{carrot:1,well:2,scarecrow:1,beehive:1}})
