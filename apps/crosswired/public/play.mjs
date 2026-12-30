@@ -1,10 +1,12 @@
 import { getPuzzleDate, dayStreak, gameStorage, copyText } from '../assets/game-daily.mjs'
 import { GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
-import { asMask, cellCoordinates, cellsIn, countBits, flipSets, hasBit } from './engine.mjs'
+import { asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
 import { applyMove, freshRound, rating, restoreRound, shareResult } from './game.mjs'
 import { lightShapes } from './lights.mjs'
-import { wiresFor } from './wires.mjs'
-import { calm, canVibrate, createSound, sparks } from './effects.mjs'
+import { canVibrate, createSound } from './effects.mjs'
+import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs'
+import { setupTutorial } from './tutorial.mjs'
+import { renderHelp } from './help.mjs'
 
 const byId = id => document.getElementById(id)
 const board = byId('board')
@@ -13,6 +15,7 @@ const announcement = byId('announcement')
 const restart = byId('restart')
 const hint = byId('hint')
 const next = byId('next')
+const highlights = byId('highlights')
 const result = byId('result')
 const assist = byId('assist')
 const contrast = byId('contrast')
@@ -30,11 +33,11 @@ const tipAnnouncement = byId('tip-announcement')
 const mechanics = [
   { id: 'locked', name: 'Locked', target: '.blocked', text: "Locked lights can't be pressed. They can still light up or go dark when other presses flip them." },
   { id: 'split', name: 'Two patterns', target: '[data-shape="square"]',
-    text: 'Square lights follow a different hidden pattern from round lights.',
-    help: 'Square lights follow a different pattern from round lights.' },
+    text: 'Square lights follow a different hidden pattern from round lights.' },
   { id: 'wrap', name: 'Wraps', target: null, text: 'Edges wrap around. A wire that leaves through one side comes back on the opposite side.' },
 ]
 const review = document.documentElement.dataset.review === 'true'
+const STUCK_OVER_PAR = 3
 const requestedDate = review ? new URLSearchParams(location.search).get('date') : null
 let storage
 try { if (!review) storage = window.localStorage } catch { /* play in this tab */ }
@@ -42,26 +45,13 @@ const store = gameStorage(GAME_ID, storage)
 const today = () => getPuzzleDate()
 const safeObject = value => value && !Array.isArray(value) && typeof value === 'object' ? value : {}
 let settings = safeObject(store.read('settings', {}))
-let day, rounds, index, columns, cells, flashTimer, winTimer, selected = 0, pending = false
+let day, rounds, index, columns, cells, selected = 0, pending = false
 let abandoned = false
+let offeredFor = null
 let replaying = false
+const animator = createAnimator({ stage, wires, get cells() { return cells } })
 let boardMechanics = []
 let visibleTips = []
-
-function node(tag, className, text) {
-  const el = document.createElement(tag)
-  if (className) el.className = className
-  if (text !== undefined) el.textContent = text
-  return el
-}
-
-const SVG = 'http://www.w3.org/2000/svg'
-function draw(tag, attributes, className) {
-  const el = document.createElementNS(SVG, tag)
-  for (const [name, value] of Object.entries(attributes)) el.setAttribute(name, value)
-  if (className) el.setAttribute('class', className)
-  return el
-}
 
 // Four bulbs on a hanging wire, one for each puzzle in the day.
 function renderString(target, solvedPuzzles, current) {
@@ -82,44 +72,6 @@ function renderString(target, solvedPuzzles, current) {
 
 function renderStringForDay() {
   renderString(byId('string'), rounds.map((round, i) => round.bits === day.puzzles[i].goal.bits), index)
-}
-
-// The dormant wiring under the lights, and ports where a wrapped board's wires leave.
-function renderPanel({ size, wrap }) {
-  const frame = .06
-  wires.setAttribute('viewBox', `0 0 ${size} ${size}`)
-  const grid = []
-  for (let i = 0; i < size; i += 1) {
-    const from = wrap ? 0 : .5, to = wrap ? size : size - .5
-    grid.push(`M${from} ${i + .5}H${to}M${i + .5} ${from}V${to}`)
-  }
-  const children = [draw('path', { d: grid.join('') }, 'etched'),
-    draw('rect', { x: -frame, y: -frame, width: size + frame * 2, height: size + frame * 2, rx: .2, pathLength: 1 }, 'perimeter')]
-  if (wrap) {
-    const ports = []
-    for (let i = 0; i < size; i += 1) {
-      const at = i + .5
-      ports.push(`M${at - .09} .01L${at} -.09L${at + .09} .01z`, `M${at - .09} ${size - .01}L${at} ${size + .09}L${at + .09} ${size - .01}z`,
-        `M.01 ${at - .09}L-.09 ${at}L.01 ${at + .09}z`, `M${size - .01} ${at - .09}L${size + .09} ${at}L${size - .01} ${at + .09}z`)
-    }
-    children.push(draw('path', { d: ports.join('') }, 'ports'))
-  }
-  const id = 'panel-edge'
-  const clip = draw('clipPath', { id })
-  clip.append(draw('rect', { x: -.09, y: -.09, width: size + .18, height: size + .18 }))
-  children.push(clip, draw('g', { 'clip-path': `url(#${id})` }, 'live'))
-  wires.replaceChildren(...children)
-}
-
-const STEP = 65
-function runCurrent(cell, wiring) {
-  const live = wires.querySelector('.live')
-  live.replaceChildren(...wiring.flatMap(({ distance, paths }) => paths.flatMap(d =>
-    ['wire-glow', 'wire-core'].map(name => {
-      const wire = draw('path', { d, pathLength: 1 }, name)
-      wire.style.setProperty('--run', `${Math.round(distance * STEP + 60)}ms`)
-      return wire
-    }))))
 }
 
 function readRounds() {
@@ -235,74 +187,18 @@ function dismissMechanicTips(reason) {
   if (restoreFocus) cells[selected]?.focus({ preventScroll: true })
 }
 
-function miniature(mask, size, { current, shapes } = {}) {
-  const diagram = node('div', 'mini')
-  diagram.style.setProperty('--size', size)
-  diagram.setAttribute('aria-hidden', 'true')
-  for (const cell of cellsIn(size)) {
-    const tile = node('span', hasBit(mask, cell) ? 'flip' : '')
-    tile.classList.toggle('pressed', cell === current)
-    if (shapes) tile.dataset.shape = shapes[cell]
-    diagram.append(tile)
-  }
-  return diagram
-}
-
 const goalName = ({ goal }) => ['fourfold pattern', 'mirror pattern'].includes(goal.name)
   ? 'symmetry' : goal.name
-
-const position = (cell, size) => {
-  const [r, c] = cellCoordinates(cell, size)
-  return `row ${r + 1}, column ${c + 1}`
-}
 
 function announceFlips(mask, message, size) {
   const changes = cellsIn(size).filter(cell => hasBit(mask, cell)).map(cell => position(cell, size))
   announcement.textContent = changes.length ? `${message} ${changes.join('; ')}.` : `${message} No lights.`
 }
 
-function settle() {
-  clearTimeout(flashTimer)
-  clearTimeout(winTimer)
-  stage.classList.remove('booting', 'winning')
-  wires.querySelector('.live')?.replaceChildren()
-  for (const button of cells ?? []) button.classList.remove('flipped', 'pressed')
-}
-
-// Current runs from the pressed light, and each light changes as it arrives.
-function flash(cell, puzzle) {
-  settle()
-  const mask = columns[cell]
-  const wiring = wiresFor(mask, puzzle.size, cell, puzzle.wrap)
-  const delays = new Map(wiring.map(({ target, distance }) => [target, calm() ? 0 : Math.round(distance * STEP)]))
-  if (hasBit(mask, cell)) delays.set(cell, 0)
-  void board.offsetWidth
-  cells[cell].classList.add('pressed')
-  cells.forEach((button, i) => {
-    button.style.setProperty('--delay', `${delays.get(i) ?? 0}ms`)
-    if (delays.has(i)) button.classList.add('flipped')
-  })
-  runCurrent(cell, wiring)
-  const longest = Math.max(0, ...delays.values())
-  flashTimer = setTimeout(settle, longest + 900)
-  return { delays, longest }
-}
-
 function celebrate(cell, puzzle, delay, currentRating) {
-  const [row, col] = cellCoordinates(cell, puzzle.size)
-  cells.forEach((button, i) => {
-    const [r, c] = cellCoordinates(i, puzzle.size)
-    button.style.setProperty('--wave', `${Math.round(Math.hypot(r - row, c - col) * 75)}ms`)
-  })
   const level = RATINGS.length - RATINGS.indexOf(currentRating)
   if (soundOn()) sound.win(level + 3, delay)
-  clearTimeout(flashTimer)
-  flashTimer = setTimeout(settle, delay + 1600)
-  winTimer = setTimeout(() => {
-    stage.classList.add('winning')
-    vibrate([18, 40, 18, 40, 40])
-    sparks(stage, (col + .5) / puzzle.size * 100, (row + .5) / puzzle.size * 100, level * 8)
-  }, calm() ? 0 : delay)
+  animator.celebrate(cell, puzzle.size, delay, level * 8, () => vibrate([18, 40, 18, 40, 40]))
 }
 
 const soundOn = () => settings.sound === true
@@ -342,6 +238,15 @@ function refreshBoard() {
   result.hidden = !result.textContent
   result.classList.toggle('result--hint', suggestion != null)
   result.parentElement.classList.toggle('action-dock--solved', solved)
+  // Offer the free help once a solve is well over par.
+  const stuck = !solved && !assist.checked && round.presses - puzzle.par >= STUCK_OVER_PAR
+  highlights.hidden = solved
+  highlights.setAttribute('aria-pressed', String(assist.checked))
+  highlights.parentElement.classList.toggle('actions--stuck', stuck)
+  if (stuck && offeredFor !== puzzle.id) {
+    offeredFor = puzzle.id
+    record('highlights_offered', { index: puzzle.index })
+  }
   hint.hidden = solved
   hint.disabled = suggestion != null
   restart.hidden = solved
@@ -362,7 +267,7 @@ function renderPuzzle() {
   columns = flipSets(puzzle)
   selected = round.suggestion ?? columns.findIndex(column => column !== null)
   abandoned = false
-  settle()
+  animator.settle()
   shell.dataset.lamp = index + 1
   byId('complete').hidden = true
   byId('play').hidden = false
@@ -382,22 +287,11 @@ function renderPuzzle() {
   byId('goal').replaceChildren(goal)
   stage.style.setProperty('--size', size)
   stage.classList.toggle('wrap', puzzle.wrap)
-  renderPanel(puzzle)
+  renderPanel(wires, puzzle)
   board.setAttribute('aria-label', `${size} by ${size} light board. Use arrow keys to move and Space to press.`)
   cells = cellsIn(size).map(cell => {
-    const button = node('button', 'light')
+    const button = makeLight('button', shapes[cell], columns[cell] === null, ...cellCoordinates(cell, size))
     button.type = 'button'
-    button.dataset.shape = shapes[cell]
-    button.append(node('span', 'halo'), node('span', 'bulb'))
-    const [row, column] = cellCoordinates(cell, size)
-    button.style.setProperty('--wave', `${(row + column) * 45}ms`)
-    const blocked = columns[cell] === null
-    button.classList.toggle('blocked', blocked)
-    if (blocked) {
-      const badge = draw('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, 'lock-badge')
-      badge.append(draw('path', { d: 'M5 7V5a3 3 0 0 1 6 0v2' }), draw('rect', { x: 3.5, y: 7, width: 9, height: 6.5, rx: 1.5 }))
-      button.append(badge)
-    }
     button.addEventListener('click', () => {
       if (columns[cell] === null) return
       selected = cell
@@ -418,8 +312,7 @@ function renderPuzzle() {
     return button
   })
   board.replaceChildren(...cells)
-  stage.classList.add('booting')
-  flashTimer = setTimeout(settle, 1100)
+  animator.boot()
   boardMechanics = mechanics.filter(({ target }) => target ? board.querySelector(target) : puzzle.wrap)
   renderBoardRules()
   showMechanicTips()
@@ -448,9 +341,9 @@ async function perform(type, cell) {
     if (!replaying) store.write('day:' + day.date, rounds)
     if (type === 'hint') selected = after.suggestion
     let current
-    if (type === 'press') current = flash(cell, puzzle)
+    if (type === 'press') current = animator.flash(cell, columns[cell], puzzle)
     if (type === 'restart') {
-      settle()
+      animator.settle()
       cells.forEach((button, i) => button.style.setProperty('--delay', `${cellCoordinates(i, puzzle.size)[0] * 35}ms`))
       if (soundOn()) sound.restart()
     }
@@ -466,7 +359,7 @@ async function perform(type, cell) {
       }
     }
     if (type === 'hint') {
-      settle()
+      animator.settle()
       if (soundOn()) sound.hint()
       announceFlips(columns[selected], `Hint added ${HINT_COST} presses. Try ${position(selected, puzzle.size)}. Would flip:`, puzzle.size)
       cells[selected].focus({ preventScroll: true })
@@ -578,12 +471,17 @@ async function load() {
     byId('day-number').textContent = `#${day.number}`
     byId('day-label').textContent = label
     renderPuzzle()
-    if (!settings.introSeen && index === 0 && !review) help.showModal()
+    if (!settings.introSeen && index === 0 && !review) openTutorial()
   } catch {
     byId('loading').textContent = 'The puzzles couldn’t load.'
     byId('rollover').hidden = false
     byId('open-today').textContent = 'Check again'
   }
+}
+
+function markIntroSeen() {
+  settings = { ...settings, introSeen: true }
+  store.write('settings', settings)
 }
 
 function noteAbandonment() {
@@ -597,6 +495,8 @@ function noteAbandonment() {
 
 restart.addEventListener('click', () => { void perform('restart') })
 byId('hint-cost').textContent = `· costs ${HINT_COST} presses`
+byId('hint-cost-short').textContent = `+${HINT_COST}`
+hint.setAttribute('aria-label', `Hint, costs ${HINT_COST} presses`)
 hint.addEventListener('click', () => { void perform('hint') })
 next.addEventListener('click', () => {
   index += 1
@@ -606,12 +506,21 @@ next.addEventListener('click', () => {
 assist.checked = settings.assist === true
 contrast.checked = settings.contrast === true
 document.documentElement.classList.toggle('high-contrast', contrast.checked)
-assist.addEventListener('change', () => {
-  settings = { ...settings, assist: assist.checked }
+function setHighlights(on) {
+  assist.checked = on
+  settings = { ...settings, assist: on }
   store.write('settings', settings)
   if (!day?.puzzles[index]) return
-  if (assist.checked) void perform('assist')
-  else refreshBoard()
+  if (on) void perform('assist')
+  refreshBoard()
+}
+assist.addEventListener('change', () => setHighlights(assist.checked))
+highlights.addEventListener('click', () => {
+  setHighlights(!assist.checked)
+  const { bits } = rounds[index], goal = day.puzzles[index].goal.bits
+  const left = [...bits].filter((value, i) => value !== goal[i]).length
+  announcement.textContent = assist.checked
+    ? `Highlights on. ${left} ${left === 1 ? 'light doesn’t' : 'lights don’t'} match the goal yet.` : 'Highlights off.'
 })
 contrast.addEventListener('change', () => {
   settings = { ...settings, contrast: contrast.checked }
@@ -646,11 +555,24 @@ byId('reset-tips').addEventListener('click', () => {
   showMechanicTips()
 })
 byId('settings-button').addEventListener('click', () => settingsDialog.showModal())
-byId('help-mechanics').replaceChildren(...mechanics.map(mechanic => node('li', '', mechanic.help ?? mechanic.text)))
-byId('help-button').addEventListener('click', () => help.showModal())
-help.addEventListener('close', () => {
-  settings = { ...settings, introSeen: true }
-  store.write('settings', settings)
+const openHelp = renderHelp(help, { mechanics, onThisBoard: () => day?.puzzles[index] ? boardMechanics.map(({ id }) => id) : [] })
+const openTutorial = setupTutorial(byId('tutorial'), {
+  onPress: flips => {
+    vibrate(12)
+    if (soundOn()) sound.press(flips)
+  },
+  onWin: delay => { if (soundOn()) sound.win(6, delay) },
+  record: event => { if (day) record(event) },
+  onClose: markIntroSeen,
+})
+byId('help-button').addEventListener('click', openHelp)
+byId('help-tutorial').addEventListener('click', () => {
+  help.close()
+  openTutorial()
+})
+byId('settings-tutorial').addEventListener('click', () => {
+  settingsDialog.close()
+  openTutorial()
 })
 byId('share').addEventListener('click', () => {
   record('share_clicked')
