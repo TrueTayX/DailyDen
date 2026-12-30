@@ -41,6 +41,8 @@ Run `npm run crosswired:review -- YYYY-MM-DD` and serve `reports/crosswired/` lo
 
 The 33 starter families cannot supply at least two new families per day under a 21-day cooldown. The scheduler enforces ten intervening days for each stamp family and ten for each concrete goal board. All-off and all-on warm-ups cycle separately. Five advanced families become eligible at two-week intervals. The generator balances uses within tier and probe limits. Human playtesting and difficulty calibration are editorial steps.
 
+Goal pictures live in `apps/crosswired/scripts/pictures.mjs`. Run `node apps/crosswired/scripts/paint.mjs YYYY-MM-DD` to give abstract goals from an unpublished date onward a picture. It moves each start by the same lights as its goal, so solutions and par stay the same. Pictures start on January 6, 2027. Run it again after regenerating the calendar.
+
 ## CropWeave
 
 See the [CropWeave release and review guide](apps/cropweave/README.md) for the daily calendar, reserve swaps, scoring versions, and optional telemetry.
@@ -48,6 +50,8 @@ See the [CropWeave release and review guide](apps/cropweave/README.md) for the d
 ## WireWise interface
 
 Square and round light shapes are reserved for Split. A Split partition assigns square lights to one hidden pattern and round lights to the other. The generator stores the square light positions in `split.marked`. Locks use a dashed tile outline and lock badge. Wrap uses edge arrows.
+
+Each puzzle in the day has its own bulb color, set by `data-lamp` in `style.css`. High contrast uses one color. Pressing a light draws wires to the lights it flips. `wires.mjs` works out their routes, and `effects.mjs` has the optional sound, vibration, and sparks. Reduced motion shows the wires without animation. The B612 font is self-hosted under the license in `public/fonts/`.
 
 The goal thumbnail uses the board’s light shapes at the same positions, with filled lights for on and hollow lights for off. Board labels identify each light as square or round before announcing its state.
 

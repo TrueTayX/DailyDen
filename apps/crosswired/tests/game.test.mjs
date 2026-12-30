@@ -8,6 +8,10 @@ import { GAME_NAME } from '../public/config.mjs'
 import { lightShapes } from '../public/lights.mjs'
 import { generateCalendar } from '../scripts/calendar.mjs'
 import { solve } from '../public/solver.mjs'
+import { wiresFor } from '../public/wires.mjs'
+import { PICTURES, paintGoals } from '../scripts/pictures.mjs'
+import { goalKey, rng, shuffle, signature } from '../scripts/puzzles.mjs'
+import { GOAL_COOLDOWN } from '../scripts/calendar.mjs'
 import { independentPar } from '../scripts/independent-par.mjs'
 import { dayKey, dayStreak, gameStorage } from '../../../packages/game/daily.mjs'
 
@@ -126,4 +130,34 @@ test('resetting a seen tip removes only its key from browser storage', () => {
   assert.equal(reopened.read('seen:wrap', false), false)
   assert.deepEqual(reopened.read('settings', {}), { contrast: true })
   assert.equal(data.has('crosswired:v1:seen:wrap'), false)
+})
+
+test('wires reach every flipped light, hop over lights that stay put, and leave through wrapped edges', () => {
+  const targets = (name, cell, wrap) => wiresFor(stampMask(named(name), 5, cell, wrap), 5, cell, wrap)
+  assert.deepEqual(targets('plus', 12).map(wire => wire.target), [7, 11, 13, 17])
+  assert.ok(targets('plus', 12).every(({ paths }) => paths.length === 1 && paths[0].includes('l')))
+  assert.ok(targets('skip-2-plus', 12).every(({ paths }) => paths[0].includes('c')))
+  assert.ok(targets('row', 10).every(({ paths }) => paths[0].includes('l')))
+  const [wrapped] = targets('domino-right', 14, true)
+  assert.equal(wrapped.target, 10)
+  assert.deepEqual(wrapped.paths, ['M4.5 2.5l1 0', 'M-0.5 2.5l1 0'])
+  assert.deepEqual(targets('self-only', 12), [])
+})
+
+test('pictures replace abstract goals without changing any solution', async () => {
+  assert.equal(new Set(PICTURES.map(({ size, bits }) => size + bits)).size, PICTURES.length)
+  const archive = generateCalendar(12, 6109321)
+  const before = structuredClone(archive)
+  const from = archive.calendar[4].date
+  assert.ok(paintGoals(archive, from, { random: rng(1), shuffle, cooldown: GOAL_COOLDOWN, signature }) > 0)
+  assert.deepEqual(archive.calendar.slice(0, 4), before.calendar.slice(0, 4))
+  const difference = p => asMask(p.start) ^ asMask(p.goal.bits)
+  const all = ({ calendar, pool }) => [...calendar.flatMap(day => day.puzzles), ...pool]
+  all(archive).forEach((painted, i) => assert.equal(difference(painted), difference(all(before)[i])))
+  for (const day of archive.calendar.slice(4)) {
+    assert.ok(day.puzzles.every(p => !/mirror|fourfold/.test(p.goal.name)))
+    for (const reserve of archive.pool.filter(p => p.day === day.number)) {
+      assert.equal(goalKey(reserve), goalKey(day.puzzles[reserve.index - 1]))
+    }
+  }
 })
