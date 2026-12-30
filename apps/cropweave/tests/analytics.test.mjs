@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from '../../home-analytics/worker.mjs'
 import {referralSource} from '../public/analytics.mjs'
-import {sourceCSV,cropCSV} from '../../home/analytics/crop-report.mjs'
+import {sourceCSV} from '../../home/analytics/report.mjs'
+import {crop} from '../../home/analytics/crop-report.mjs'
 import {getPuzzleDate} from '../../../packages/game/daily.mjs'
 
 const origin='https://dailyden.games'
@@ -48,7 +49,7 @@ test('CropWeave measures first visits on exact return days outside the selected 
   const [day]=data.daily
   assert.deepEqual([day.new_players,day.retained_1,day.retained_7],[2,1,1])
   assert.equal((await report()).daily.find(r=>r.day===ago(7)).retained_7,null)
-  const [headers,row]=cropCSV(data,data.daily)
+  const [headers,row]=crop.dailyCSV(data,data.daily)
   assert.equal(row[headers.indexOf('Day 7 rate')],'50%')
   db.close()
 })

@@ -1,9 +1,9 @@
-import { sourceCSV, cropCSV, renderButtons, renderCrop, renderDaily } from './crop-report.mjs'
+import { $, cards, format, sourceCSV, table } from './report.mjs'
+import { crop } from './crop-report.mjs'
+import { wire } from './wire-report.mjs'
 
-const $ = id => document.getElementById(id)
 const endpoint = '/api/home-analytics/events'
 const dayMs = 86400000
-const number = new Intl.NumberFormat()
 const labels = {
   direct: 'Direct / unknown', 'daily-den': 'Other Daily Den pages', lineup: 'Lineup',
   switchlight: 'WireWise', unruled: 'Unruled', cropweave: 'CropWeave',
@@ -12,15 +12,17 @@ const labels = {
 const name = value => labels[value] ?? value.replace(/^web:/, '')
 let report
 let busy = false
-const crop = new URLSearchParams(location.search).get('game') === 'cropweave'
-const chartId = crop ? 'crop-trend' : 'trend'
-if (crop) {
-  document.title = 'CropWeave analytics | Daily Den'
-  $('dashboard-title').textContent = 'CropWeave analytics'
+const slug = new URLSearchParams(location.search).get('game')
+const game = { cropweave: crop, wirewise: wire }[slug]
+const chartId = game ? game.prefix + '-trend' : 'trend'
+if (game) {
+  const title = labels[slug === 'wirewise' ? 'switchlight' : slug] + ' analytics'
+  document.title = title + ' | Daily Den'
+  $('dashboard-title').textContent = title
   $('home-view').removeAttribute('aria-current')
-  $('crop-view').setAttribute('aria-current', 'page')
+  $(game.prefix + '-view').setAttribute('aria-current', 'page')
   $('home-report').hidden = true
-  $('crop-report').hidden = false
+  $(game.prefix + '-report').hidden = false
   $('preset-label').hidden = false
   $('release-label').hidden = false
   $('export-buttons').hidden = false
@@ -39,42 +41,6 @@ async function api(action, params = {}, data = {}) {
   return body
 }
 
-function table(id, headers, rows, selectDay) {
-  const container = $(id)
-  if (!rows.length) {
-    container.textContent = 'No activity in this date range.'
-    return
-  }
-  const wrapper = document.createElement('div')
-  wrapper.className = 'table-wrap'
-  const table = document.createElement('table')
-  const head = table.createTHead().insertRow()
-  for (const title of headers) {
-    const cell = document.createElement('th')
-    cell.scope = 'col'
-    cell.textContent = title
-    head.append(cell)
-  }
-  const body = table.createTBody()
-  for (const row of rows) {
-    const tr = body.insertRow()
-    for (const [index, value] of row.entries()) {
-      const cell = tr.insertCell()
-      if (index === 0 && selectDay) {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.textContent = value
-        button.addEventListener('click', () => selectDay(value))
-        cell.append(button)
-      } else {
-        cell.textContent = typeof value === 'number' ? number.format(value) : value
-      }
-    }
-  }
-  wrapper.append(table)
-  container.replaceChildren(wrapper)
-}
-
 function trend(days) {
   const canvas = $(chartId)
   const ratio = devicePixelRatio || 1
@@ -91,7 +57,7 @@ function trend(days) {
   for (const count of new Set([max, Math.round(max / 2), 0])) {
     const y = bottom - count / max * (bottom - top)
     ctx.fillStyle = '#53665b'
-    ctx.fillText(number.format(count), 0, y + 4, left - 4)
+    ctx.fillText(format.format(count), 0, y + 4, left - 4)
     ctx.strokeStyle = '#e4dfd0'
     ctx.beginPath()
     ctx.moveTo(left, y)
@@ -118,28 +84,15 @@ function fullDays(data) {
   const days = []
   for (let time = Date.parse(data.from); time <= Date.parse(data.to); time += dayMs) {
     const day = new Date(time).toISOString().slice(0, 10)
-    days.push({ day, unique_browsers: 0, page_views: 0, ...totals.get(day), ...(crop ? { unique_browsers: totals.get(day)?.players ?? 0 } : {}), unique_clickers: clickers.get(day) ?? 0 })
+    days.push({ day, unique_browsers: 0, page_views: 0, ...totals.get(day), ...(game ? { unique_browsers: totals.get(day)?.players ?? 0 } : {}), unique_clickers: clickers.get(day) ?? 0 })
   }
   return days
 }
 
-function cards(metrics) {
-  $('summary').replaceChildren(...metrics.map(([label, value]) => {
-    const card = document.createElement('div')
-    card.className = 'metric'
-    const count = document.createElement('strong')
-    count.textContent = number.format(value)
-    const caption = document.createElement('span')
-    caption.textContent = label
-    card.append(count, caption)
-    return card
-  }))
-}
-
 function render(data) {
   const days = fullDays(data)
-  if (crop) {
-    renderCrop(data, days, table, cards)
+  if (game) {
+    game.render(data, days)
     $('report').hidden = false
     trend(days)
     return
@@ -175,14 +128,21 @@ function showLogin(message) {
 
 async function load(params) {
   try {
-    const data = await api('report', crop ? { game: 'cropweave', release: $('release').value, ...params } : params)
+    const data = await api('report', game ? { game: slug, release: $('release').value, ...params } : params)
     report = data
     $('from').value = data.from
     $('to').value = data.to
     $('from').max = $('to').max = data.today
     $('login').hidden = true
     $('logout').hidden = false
-    const legacy = crop && !data.release
+    // An older Worker does not know WireWise and answers with the homepage report.
+    if (game === wire && data.game !== 'wirewise') {
+      report = null
+      $('report').hidden = true
+      $('status').textContent = 'WireWise needs the updated analytics Worker and its database migration.'
+      return
+    }
+    const legacy = game && !data.release
     $('release').disabled = legacy
     if (legacy) $('release').value = 'all'
     $('status').textContent = legacy ? 'Showing the original report. The new metrics need the updated analytics Worker.' : ''
@@ -224,28 +184,30 @@ function download(rows, label) {
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `dailyden-${label}${crop ? (report.release || 'all') + '-' : ''}${report.from}-to-${report.to}.csv`
+  link.download = `dailyden-${label}${game ? (report.release || 'all') + '-' : ''}${report.from}-to-${report.to}.csv`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 $('export').addEventListener('click', () => {
   if (!report) return
-  const rows = crop ? cropCSV(report, fullDays(report)) : [
+  const rows = game ? game.dailyCSV(report, fullDays(report)) : [
     ['Report', 'Pacific day', 'Source or action', 'Views or clicks', 'Unique browsers or clickers'],
     ...fullDays(report).map(row => ['Daily visits', row.day, '', row.page_views, row.unique_browsers]),
     ...report.referrals.map(row => ['Referrals (one count per browser per source per day)', '', name(row.source), row.page_views, row.browser_days]),
     ...report.clicks.map(row => ['Daily clicks', row.day, name(row.target), row.clicks, row.unique_clickers])
   ]
-  download(rows, crop ? 'cropweave-daily-' : '')
+  download(rows, game ? slug + '-daily-' : '')
 })
-$('export-sources').addEventListener('click', () => {
-  if (crop && report?.referrals) download(sourceCSV(report), 'cropweave-sources-')
-})
-$('export-buttons').addEventListener('click', () => {
-  if (report) download(cropCSV(report, fullDays(report), $('button-day').value), 'cropweave-buttons-')
-})
-$('metric-group').addEventListener('change', () => { if (report) renderDaily(report, fullDays(report), table) })
-$('button-day').addEventListener('change', () => { if (report) renderButtons(report, table) })
+if (game) {
+  const on = (name, event, run) => $(game.prefix + '-' + name).addEventListener(event, () => { if (report) run() })
+  on('export-sources', 'click', () => { if (report.referrals) download(sourceCSV(report), slug + '-sources-') })
+  on('group', 'change', () => game.renderDaily(report, fullDays(report)))
+  on('button-day', 'change', () => game.renderButtons(report))
+  $('export-buttons').addEventListener('click', () => {
+    if (report) download(game.buttonCSV(report, $(game.prefix + '-button-day').value), slug + '-buttons-')
+  })
+}
+$('wire-export-puzzles').addEventListener('click', () => { if (report) download(wire.puzzleCSV(report), 'wirewise-puzzles-') })
 $('preset').addEventListener('change', () => {
   const range = Number($('preset').value)
   if (!report || !range) return
