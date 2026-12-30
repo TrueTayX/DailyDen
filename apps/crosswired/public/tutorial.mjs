@@ -10,25 +10,25 @@ export const LESSON = {
   stamps: { A: STAMPS.find(({ name }) => name === 'right-and-below'), B: null },
   start: '000000000',
   goal: picture.replaceAll('#', '1').replaceAll('.', '0'),
-  par: 2,
+  par: 3,
 }
 // The first steps each ask for one press. The last is a small puzzle.
 export const STEPS = [
-  { press: 4, title: 'Every light is a switch.', text: 'Press the middle one and watch what happens.' },
+  { press: 4, test: true, title: 'Every light is a switch.', text: 'Your first press is a free test. Try the middle light.' },
   { press: 0, title: 'One press, three lights.',
-    text: 'It flipped itself and the lights to its right and below. Now try the top-left light.' },
+    text: 'It flips itself and the lights to its right and below. Tests flip back. Now press the top-left light for real.' },
   { press: 0, title: 'Same pattern, new spot.', text: 'Every light on this board follows it. Press the same light again.' },
   { title: 'That undid it. Now light up a heart.',
     text: `Match the goal. Dashed rings mark lights that don’t match yet. You can do it in ${LESSON.par} presses.` },
 ]
-const HELP_AFTER = 4
+const HELP_AFTER = 5
 
 export const nextPress = (columns, bits) => {
   const answer = solve(columns, asMask(bits) ^ asMask(LESSON.goal))
   return answer?.presses ? columns.findIndex((_, cell) => hasBit(answer.presses, cell)) : null
 }
 export const practiceStart = columns => asBits(
-  STEPS.reduce((state, { press }) => press === undefined ? state : state ^ columns[press], 0n), LESSON.size)
+  STEPS.reduce((state, { press, test }) => press === undefined || test ? state : state ^ columns[press], 0n), LESSON.size)
 
 export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
   const find = id => dialog.querySelector('#tutorial-' + id)
@@ -54,7 +54,7 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
     record('tutorial_completed')
     find('step').textContent = ''
     find('title').textContent = presses === LESSON.par ? 'Perfect! You found the shortest way.' : 'You did it!'
-    find('text').textContent = 'Each daily puzzle hides a new pattern. Find it, match the goal, and use as few presses as you can.'
+    find('text').textContent = 'Each daily puzzle hides a new pattern. Test it for free, then match the goal in as few presses as you can.'
     find('reset').hidden = true
     find('skip').hidden = true
     find('done').hidden = false
@@ -68,7 +68,7 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
       board.refuse(wanted)
       return
     }
-    const { flips, longest } = board.press(cell)
+    const { flips, longest } = STEPS[step].test ? board.test(cell) : board.press(cell)
     onPress(flips)
     if (wanted !== undefined) {
       step += 1

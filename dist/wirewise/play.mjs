@@ -1,7 +1,7 @@
 import { getPuzzleDate, dayStreak, gameStorage, copyText } from '../assets/game-daily.mjs'
 import { GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
-import { asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
-import { applyMove, freshRound, rating, restoreRound, shareResult } from './game.mjs'
+import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
+import { applyMove, freshRound, isFreeTest, perfectSet, rating, restoreRound, shareResult } from './game.mjs'
 import { lightShapes } from './lights.mjs'
 import { canVibrate, createSound } from './effects.mjs'
 import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs'
@@ -33,7 +33,7 @@ const tipAnnouncement = byId('tip-announcement')
 const mechanics = [
   { id: 'locked', name: 'Locked', target: '.blocked', text: "Locked lights can't be pressed. They can still light up or go dark when other presses flip them." },
   { id: 'split', name: 'Two patterns', target: '[data-shape="square"]',
-    text: 'Square lights follow a different hidden pattern from round lights.' },
+    text: 'Square lights follow a different hidden pattern from round lights. You get a free test of each.' },
   { id: 'wrap', name: 'Wraps', target: null, text: 'Edges wrap around. A wire that leaves through one side comes back on the opposite side.' },
 ]
 const review = document.documentElement.dataset.review === 'true'
@@ -48,6 +48,8 @@ let settings = safeObject(store.read('settings', {}))
 let day, rounds, index, columns, cells, selected = 0, pending = false
 let abandoned = false
 let offeredFor = null
+let test = null // A free test on show: the bits it lights, and the timer that puts them back.
+let testNote = false
 let replaying = false
 const animator = createAnimator({ stage, wires, get cells() { return cells } })
 let boardMechanics = []
@@ -131,7 +133,8 @@ function renderHistory() {
     }
     list.setAttribute('aria-label', puzzle.split ? `Presses of ${shape} lights` : 'Recent presses')
     list.append(...presses.map(diagram))
-    group.append(presses.length ? list : node('p', 'untried', 'Not tried yet'))
+    group.append(presses.length ? list
+      : node('p', 'untried', rounds[index].tested.includes(shape) ? 'Not tried yet' : 'First press is free'))
     return group
   }))
   const empty = recent.length === 0
@@ -204,28 +207,48 @@ function celebrate(cell, puzzle, delay, currentRating) {
 const soundOn = () => settings.sound === true
 const vibrate = pattern => { if (vibration.checked && canVibrate()) navigator.vibrate(pattern) }
 
+// Show what a free test flips, then flip it back. Any other action ends the show at once.
+const TEST_HOLD = 1200
+function showTest(cell, puzzle, bits) {
+  const run = animator.flash(cell, columns[cell], puzzle)
+  test = { bits, timer: setTimeout(() => {
+    test = null
+    animator.flash(cell, columns[cell], puzzle)
+    refreshBoard()
+  }, run.longest + TEST_HOLD) }
+  testNote = true
+  return run
+}
+function endTest() {
+  clearTimeout(test?.timer)
+  test = null
+  testNote = false
+}
+
 function refreshBoard() {
   const puzzle = day.puzzles[index]
   const round = rounds[index]
+  const bits = test?.bits ?? round.bits
   const solved = round.bits === puzzle.goal.bits
   const currentRating = solved ? rating(round, puzzle) : ''
   const suggestion = solved ? null : round.suggestion
   const preview = suggestion == null ? 0n : columns[suggestion] ?? 0n
   stage.classList.toggle('won', solved)
+  byId('test-note').hidden = !testNote
   cells.forEach((button, cell) => {
-    const on = round.bits[cell] === '1'
+    const on = bits[cell] === '1'
     const blocked = columns[cell] === null
     button.classList.toggle('on', on)
     button.classList.toggle('suggested', cell === suggestion)
     button.classList.toggle('preview', hasBit(preview, cell))
-    button.classList.toggle('differs', assist.checked && round.bits[cell] !== puzzle.goal.bits[cell])
+    button.classList.toggle('differs', assist.checked && bits[cell] !== puzzle.goal.bits[cell])
     button.tabIndex = cell === selected && !solved ? 0 : -1
     button.disabled = solved
     button.setAttribute('aria-disabled', String(blocked || solved))
     button.setAttribute('aria-label', [
       position(cell, puzzle.size), `${button.dataset.shape} light`, on ? 'on' : 'off', blocked ? 'locked' : '',
       cell === suggestion ? 'suggested move' : '',
-      assist.checked && round.bits[cell] !== puzzle.goal.bits[cell] ? 'differs from goal' : '',
+      assist.checked && bits[cell] !== puzzle.goal.bits[cell] ? 'differs from goal' : '',
     ].filter(Boolean).join(', '))
   })
   byId('presses').textContent = round.presses
@@ -256,6 +279,7 @@ function refreshBoard() {
 }
 
 function renderPuzzle() {
+  endTest()
   if (index >= day.puzzles.length) {
     renderResults()
     return
@@ -273,8 +297,7 @@ function renderPuzzle() {
   byId('play').hidden = false
   heading.textContent = `Puzzle ${index + 1} of ${day.puzzles.length}`
   byId('tier').textContent = puzzle.tier
-  byId('empty-history').textContent = index === 0
-    ? 'Each press flips a hidden pattern of lights. Watch what changes.' : 'Flipped lights will appear here.'
+  byId('empty-history').textContent = 'Your first press is a free test. See which lights flip before they flip back.'
   byId('par').textContent = puzzle.par
   byId('goal-name').textContent = goalName(puzzle)
   const goal = miniature(asMask(puzzle.goal.bits), size, { shapes })
@@ -337,11 +360,14 @@ async function perform(type, cell) {
       if (type === 'hint' && before.suggestion == null) announcement.textContent = 'No hint is available for this board.'
       return
     }
+    endTest()
+    const free = type === 'press' && isFreeTest(before, puzzle, columns, cell)
     rounds[index] = after
     if (!replaying) store.write('day:' + day.date, rounds)
     if (type === 'hint') selected = after.suggestion
     let current
-    if (type === 'press') current = animator.flash(cell, columns[cell], puzzle)
+    if (free) current = showTest(cell, puzzle, asBits(asMask(before.bits) ^ columns[cell], puzzle.size))
+    else if (type === 'press') current = animator.flash(cell, columns[cell], puzzle)
     if (type === 'restart') {
       animator.settle()
       cells.forEach((button, i) => button.style.setProperty('--delay', `${cellCoordinates(i, puzzle.size)[0] * 35}ms`))
@@ -351,11 +377,11 @@ async function perform(type, cell) {
     if (type === 'restart') announcement.textContent = 'Board restored. Press count kept.'
     if (type === 'press') {
       dismissMechanicTips('press')
-      announceFlips(columns[cell], 'Flipped:', puzzle.size)
+      announceFlips(columns[cell], free ? 'Free test. These lights flipped, and will flip back:' : 'Flipped:', puzzle.size)
       vibrate(12)
       if (soundOn()) {
         sound.press([...current.delays].sort((a, b) => a[1] - b[1])
-          .map(([target, delay]) => ({ on: after.bits[target] === '1', delay })))
+          .map(([target, delay]) => ({ on: (test?.bits ?? after.bits)[target] === '1', delay })))
       }
     }
     if (type === 'hint') {
@@ -370,7 +396,7 @@ async function perform(type, cell) {
         const stats = safeObject(store.read('stats', {}))
         const completed = safeObject(stats.completed)
         if (!completed[day.date]) {
-          completed[day.date] = { perfect: rounds.every((round, i) => RATINGS.indexOf(rating(round, day.puzzles[i])) <= 1) }
+          completed[day.date] = { perfect: perfectSet(rounds, day.puzzles) }
           store.write('stats', { completed })
           record('day_completed')
         }
@@ -407,7 +433,7 @@ function renderResults() {
   byId('complete-heading').textContent = replaying ? 'Practice replay complete' : 'Daily set complete'
   byId('streak').textContent = `${streak}-day streak`
   byId('streak').hidden = replaying
-  byId('perfect').hidden = replaying || !completed[day.date]?.perfect
+  byId('perfect').hidden = replaying || !perfectSet(rounds, day.puzzles)
   byId('share').hidden = replaying
   byId('export').hidden = replaying
   byId('complete-heading').focus()

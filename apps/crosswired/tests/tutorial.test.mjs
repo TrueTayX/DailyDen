@@ -11,8 +11,9 @@ const columns = flipSets(LESSON)
 test('the guided presses do what the tutorial says', () => {
   const [first, second, third] = STEPS
   assert.equal(columns[first.press], bit(4) | bit(5) | bit(7), 'flips itself, right, and below')
+  assert.deepEqual([first.test, second.test], [true, undefined], 'only the first press is a free test')
   assert.equal(second.press, third.press, 'the third step repeats the second press')
-  assert.equal(practiceStart(columns), asBits(columns[first.press], LESSON.size), 'the repeat undoes it')
+  assert.equal(practiceStart(columns), LESSON.start, 'the test flips back and the repeat undoes the press')
 })
 
 test('the practice puzzle can be solved in the promised number of presses', () => {

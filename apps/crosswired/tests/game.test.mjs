@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { bit, applyPresses, asBits, asMask, flipSets, stampMask } from '../public/engine.mjs'
 import { STAMPS } from '../public/stamps.mjs'
-import { applyMove, freshRound, rating, rememberPress, restoreRound, shareResult } from '../public/game.mjs'
+import { applyMove, freshRound, isFreeTest, perfectSet, rating, rememberPress, restoreRound, shareResult } from '../public/game.mjs'
 import { GAME_NAME } from '../public/config.mjs'
 import { lightShapes } from '../public/lights.mjs'
 import { generateCalendar } from '../scripts/calendar.mjs'
@@ -58,7 +58,7 @@ test('the solver and independent verifier agree on a 36-cell board with a target
 
 test('repeated presses cancel, while hints and restart keep cumulative scoring', () => {
   const effects = flipSets(puzzle)
-  const start = freshRound(puzzle)
+  const start = { ...freshRound(puzzle), tested: ['round', 'square'] }
   const next = applyMove(start, puzzle, effects, 'press', 35)
   const twice = applyMove(next, puzzle, effects, 'press', 35)
   assert.equal(twice.bits, puzzle.start)
@@ -78,9 +78,56 @@ test('repeated presses cancel, while hints and restart keep cumulative scoring',
     /^WireWise #1\n🟨\nPresses 4 \(par 3\)\nhttps:\/\/dailyden.games\/wirewise\/$/)
 })
 
+test('the first press of each light shape is a free test', () => {
+  const effects = flipSets(puzzle)
+  const press = (round, cell) => applyMove(round, puzzle, effects, 'press', cell)
+  const locked = press(freshRound(puzzle), 0)
+  assert.deepEqual(locked, freshRound(puzzle), 'a locked light does not use up the test')
+  const round = press(freshRound(puzzle), 35)
+  assert.deepEqual([round.bits, round.presses, round.recent, round.tested], [puzzle.start, 0, [35], ['round']])
+  const counted = press(round, 35)
+  assert.equal(counted.presses, 1)
+  assert.notEqual(counted.bits, puzzle.start)
+  const square = press(counted, 1)
+  assert.deepEqual([square.bits, square.presses, square.tested], [counted.bits, 1, ['round', 'square']])
+  assert.equal(press(square, 1).presses, 2)
+  const restarted = applyMove(square, puzzle, effects, 'restart')
+  assert.equal(press(restarted, 35).presses, 2, 'Restart does not bring a free test back')
+})
+
+test('following a hint or solving the board is never a free test', () => {
+  const effects = flipSets(puzzle)
+  const hinted = applyMove(freshRound(puzzle), puzzle, effects, 'hint')
+  const followed = applyMove(hinted, puzzle, effects, 'press', hinted.suggestion)
+  assert.equal(followed.presses, hinted.presses + 1)
+  assert.notEqual(followed.bits, hinted.bits)
+  const other = effects.findIndex((mask, cell) => mask !== null && cell !== hinted.suggestion)
+  const tested = applyMove(hinted, puzzle, effects, 'press', other)
+  assert.deepEqual([tested.presses, tested.suggestion], [hinted.presses, hinted.suggestion], 'a test keeps the hint')
+  const last = { ...freshRound(puzzle), bits: asBits(asMask(puzzle.goal.bits) ^ effects[1], 6), tested: ['round'], presses: 2 }
+  assert.equal(isFreeTest(last, puzzle, effects, 1), false)
+  const solved = applyMove(last, puzzle, effects, 'press', 1)
+  assert.deepEqual([solved.bits, solved.presses], [puzzle.goal.bits, 3])
+})
+
+test('rounds saved before free tests keep their progress', () => {
+  const { tested, ...old } = freshRound(puzzle)
+  assert.deepEqual(restoreRound(puzzle, old).tested, [])
+  const started = restoreRound(puzzle, { ...old, presses: 4, recent: [35, 1] })
+  assert.deepEqual([started.presses, started.tested], [4, ['round', 'square']])
+  assert.deepEqual(restoreRound(puzzle, { ...old, recent: [35], tested: ['hexagon'] }).tested, ['round'])
+})
+
+test('a perfect set needs four Perfect ratings', () => {
+  const day = Array(4).fill(puzzle)
+  const at = presses => ({ presses })
+  assert.equal(perfectSet([at(3), at(3), at(3), at(3)], day), true)
+  assert.equal(perfectSet([at(3), at(3), at(4), at(3)], day), false)
+})
+
 test('a hint recommends a legal move from the current board and charges once', () => {
   const effects = flipSets(puzzle)
-  const before = applyMove(freshRound(puzzle), puzzle, effects, 'press', 35)
+  const before = applyMove({ ...freshRound(puzzle), tested: ['round'] }, puzzle, effects, 'press', 35)
   const target = asMask(puzzle.goal.bits)
   const distance = solve(effects, asMask(before.bits) ^ target).par
   const hinted = applyMove(before, puzzle, effects, 'hint')

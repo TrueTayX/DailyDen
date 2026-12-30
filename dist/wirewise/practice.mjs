@@ -11,7 +11,7 @@ export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {
   const wires = draw('svg', { 'aria-hidden': 'true' }, 'wires')
   const board = node('div', 'board')
   let bits = puzzle.start
-  let goal = null, ringed = null, focused = 0
+  let goal = null, ringed = null, focused = 0, test = null
   stage.style.setProperty('--size', size)
   stage.classList.toggle('wrap', puzzle.wrap)
   const cells = cellsIn(size).map(cell => {
@@ -36,6 +36,19 @@ export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {
     focused = cell
     cells.forEach((light, i) => { light.tabIndex = i === cell ? 0 : -1 })
     if (move) cells[cell].focus({ preventScroll: true })
+  }
+  function flip(cell) {
+    const run = animator.flash(cell, columns[cell], puzzle)
+    bits = asBits(asMask(bits) ^ columns[cell], size)
+    refresh()
+    return { ...run, flips: [...run.delays].map(([target, delay]) => ({ on: bits[target] === '1', delay })) }
+  }
+  // Put back a free test that is still on show.
+  function endTest() {
+    if (!test) return
+    clearTimeout(test.timer)
+    bits = test.bits
+    test = null
   }
   function refresh() {
     cells.forEach((light, cell) => {
@@ -63,6 +76,7 @@ export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {
   return {
     get bits() { return bits },
     set(next) {
+      endTest()
       animator.settle()
       stage.classList.remove('won')
       bits = next
@@ -77,10 +91,19 @@ export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {
     focus: (cell = focused) => focus(cell),
     press(cell) {
       if (columns[cell] === null) return null
-      const run = animator.flash(cell, columns[cell], puzzle)
-      bits = asBits(asMask(bits) ^ columns[cell], size)
-      refresh()
-      return { ...run, flips: [...run.delays].map(([target, delay]) => ({ on: bits[target] === '1', delay })) }
+      endTest()
+      return flip(cell)
+    },
+    // Flip a light's pattern, then flip it back.
+    test(cell) {
+      endTest()
+      const before = bits
+      const run = flip(cell)
+      test = { bits: before, timer: setTimeout(() => {
+        test = null
+        flip(cell)
+      }, run.longest + 1200) }
+      return run
     },
     refuse(cell) {
       cells[cell].classList.remove('refused')
@@ -91,6 +114,9 @@ export function createPracticeBoard(host, puzzle, { onPress, label } = {}) {
       stage.classList.add('won')
       animator.celebrate(cell, size, delay, 24)
     },
-    stop: animator.settle,
+    stop() {
+      endTest()
+      animator.settle()
+    },
   }
 }

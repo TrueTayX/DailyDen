@@ -10,6 +10,7 @@ const example = (name, extra = {}) => ({
 })
 // Each demonstration is a board and the lights it presses, in order.
 export const DEMOS = {
+  test: { puzzle: example('right-and-below'), presses: [4], test: true },
   press: { puzzle: example('right-and-below'), presses: [4, 0] },
   undo: { puzzle: example('right-and-below'), presses: [4, 4] },
   locked: { puzzle: example('domino-right', { blocked: [[1, 1]] }), presses: [4, 3] },
@@ -19,7 +20,8 @@ export const DEMOS = {
   wrap: { puzzle: example('domino-right', { wrap: true }), presses: [5, 3] },
 }
 const BASICS = [
-  { demo: 'press', name: 'Find the hidden pattern', text: 'Press a light and watch which ones flip. Other lights flip the same pattern from where they are.' },
+  { demo: 'test', name: 'Your first press is free', text: 'It’s a test. The lights flip, then flip back, and it doesn’t count.' },
+  { demo: 'press', name: 'Use the pattern', text: 'Every light flips the same hidden pattern from where it is.' },
   { demo: 'undo', name: 'Press twice to undo', text: 'The same press again puts those lights back. Presses work in any order.' },
 ]
 const BEAT = 1500
@@ -38,7 +40,7 @@ export function renderHelp(dialog, { mechanics, onThisBoard }) {
   const find = id => dialog.querySelector('#help-' + id)
 
   function item({ demo, name, text, rule }) {
-    const { puzzle, presses } = DEMOS[demo]
+    const { puzzle, presses, test } = DEMOS[demo]
     const row = node('li')
     const replay = node('button', 'demo')
     replay.type = 'button'
@@ -50,7 +52,7 @@ export function renderHelp(dialog, { mechanics, onThisBoard }) {
       timers = []
       board.set(puzzle.start)
     }
-    const press = cell => { if (!board.press(cell)) board.refuse(cell) }
+    const press = cell => { if (!(test ? board.test(cell) : board.press(cell))) board.refuse(cell) }
     const play = () => {
       stop()
       timers = presses.map((cell, i) => setTimeout(() => press(cell), 500 + i * BEAT))

@@ -12,7 +12,7 @@ export function rememberPress(recent, cell, shapes) {
 }
 
 export const freshRound = puzzle => ({
-  id: puzzle.id, bits: puzzle.start, presses: 0, restarts: 0, hints: 0, assisted: false, recent: [],
+  id: puzzle.id, bits: puzzle.start, presses: 0, restarts: 0, hints: 0, assisted: false, recent: [], tested: [],
 })
 
 export function restoreRound(puzzle, round) {
@@ -21,9 +21,21 @@ export function restoreRound(puzzle, round) {
     || typeof round.assisted !== 'boolean' || !Array.isArray(round.recent)
     || round.recent.length > PRESSES_KEPT * 2
     || !round.recent.every(cell => Number.isInteger(cell) && cell >= 0 && cell < puzzle.size ** 2)) return freshRound(puzzle)
+  // Rounds saved before free tests count their first presses as the tests.
+  const shapes = lightShapes(puzzle)
+  if (!Array.isArray(round.tested) || !round.tested.every(shape => shapes.includes(shape))) {
+    round = { ...round, tested: [...new Set(round.recent.map(cell => shapes[cell]))] }
+  }
   if (round.suggestion != null && (!Number.isInteger(round.suggestion) || round.suggestion < 0
     || round.suggestion >= puzzle.size ** 2)) return { ...round, suggestion: null }
   return round
+}
+
+// The first press of each light shape is a free test: it shows the pattern and
+// leaves the board alone. Following a hint or solving the board always counts.
+export function isFreeTest(round, puzzle, columns, cell) {
+  if (columns[cell] == null || cell === round.suggestion || round.tested.includes(lightShapes(puzzle)[cell])) return false
+  return asBits(asMask(round.bits) ^ columns[cell], puzzle.size) !== puzzle.goal.bits
 }
 
 export function applyMove(round, puzzle, columns, type, cell) {
@@ -39,9 +51,14 @@ export function applyMove(round, puzzle, columns, type, cell) {
   const flip = columns[cell]
   if (flip === null || flip === undefined) return round
   if (type !== 'press') return round
+  const shapes = lightShapes(puzzle)
+  const seen = {
+    recent: rememberPress(round.recent, cell, shapes),
+    tested: [...new Set([...round.tested, shapes[cell]])],
+  }
+  if (isFreeTest(round, puzzle, columns, cell)) return { ...round, ...seen }
   return {
-    ...round, bits: asBits(asMask(round.bits) ^ flip, puzzle.size), presses: round.presses + 1,
-    recent: rememberPress(round.recent, cell, lightShapes(puzzle)), suggestion: null,
+    ...round, ...seen, bits: asBits(asMask(round.bits) ^ flip, puzzle.size), presses: round.presses + 1, suggestion: null,
   }
 }
 
@@ -49,6 +66,9 @@ export function rating(round, puzzle) {
   const index = RATING_THRESHOLDS[puzzle.tier].findIndex(limit => round.presses - puzzle.par <= limit)
   return index === -1 ? RATINGS.at(-1) : RATINGS[index]
 }
+
+export const perfectSet = (rounds, puzzles) =>
+  rounds.every((round, i) => rating(round, puzzles[i]) === RATINGS[0])
 
 export function shareResult(name, day, rounds, url) {
   const tiles = ['🟩', '🟨', '🟧', '⬜']
