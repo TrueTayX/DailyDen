@@ -1,6 +1,15 @@
 import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs'
 import { asMask, asBits, hasBit } from './engine.mjs'
 import { solve } from './solver.mjs'
+import { lightShapes } from './lights.mjs'
+
+// Keep the latest different presses of each light shape, newest first, so
+// trying round lights never pushes out what a square light showed.
+export const PRESSES_KEPT = 3
+export function rememberPress(recent, cell, shapes) {
+  const kept = { round: 0, square: 0 }
+  return [cell, ...recent.filter(old => old !== cell)].filter(old => (kept[shapes[old]] += 1) <= PRESSES_KEPT)
+}
 
 export const freshRound = puzzle => ({
   id: puzzle.id, bits: puzzle.start, presses: 0, restarts: 0, hints: 0, assisted: false, recent: [],
@@ -10,7 +19,7 @@ export function restoreRound(puzzle, round) {
   if (round?.id !== puzzle.id || !new RegExp(`^[01]{${puzzle.size ** 2}}$`).test(round.bits)
     || !['presses', 'restarts', 'hints'].every(key => Number.isSafeInteger(round[key]) && round[key] >= 0)
     || typeof round.assisted !== 'boolean' || !Array.isArray(round.recent)
-    || round.recent.length > 3
+    || round.recent.length > PRESSES_KEPT * 2
     || !round.recent.every(cell => Number.isInteger(cell) && cell >= 0 && cell < puzzle.size ** 2)) return freshRound(puzzle)
   if (round.suggestion != null && (!Number.isInteger(round.suggestion) || round.suggestion < 0
     || round.suggestion >= puzzle.size ** 2)) return { ...round, suggestion: null }
@@ -32,7 +41,7 @@ export function applyMove(round, puzzle, columns, type, cell) {
   if (type !== 'press') return round
   return {
     ...round, bits: asBits(asMask(round.bits) ^ flip, puzzle.size), presses: round.presses + 1,
-    recent: [cell, ...round.recent].slice(0, 3), suggestion: null,
+    recent: rememberPress(round.recent, cell, lightShapes(puzzle)), suggestion: null,
   }
 }
 
