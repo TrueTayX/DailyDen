@@ -28,11 +28,11 @@ const mechanicTip = byId('mechanic-tip')
 const tipList = byId('mechanic-tip-list')
 const tipAnnouncement = byId('tip-announcement')
 const mechanics = [
-  { id: 'locked', target: '.blocked', text: "Locked lights can't be pressed. They can still light up or go dark when other presses flip them." },
-  { id: 'split', target: '[data-shape="square"]',
+  { id: 'locked', name: 'Locked', target: '.blocked', text: "Locked lights can't be pressed. They can still light up or go dark when other presses flip them." },
+  { id: 'split', name: 'Two patterns', target: '[data-shape="square"]',
     text: 'Square lights follow a different hidden pattern from round lights.',
     help: 'Square lights follow a different pattern from round lights.' },
-  { id: 'wrap', target: null, text: 'Edges wrap around. A wire that leaves through one side comes back on the opposite side.' },
+  { id: 'wrap', name: 'Wraps', target: null, text: 'Edges wrap around. A wire that leaves through one side comes back on the opposite side.' },
 ]
 const review = document.documentElement.dataset.review === 'true'
 const requestedDate = review ? new URLSearchParams(location.search).get('date') : null
@@ -141,13 +141,73 @@ function fields(round, puzzle) {
 function renderMechanicTips() {
   tipList.replaceChildren(...visibleTips.map(({ text }) => node('li', '', text)))
   mechanicTip.hidden = visibleTips.length === 0
-  byId('empty-history').hidden = !mechanicTip.hidden || rounds[index].recent.length > 0
-  byId('history-heading').textContent = mechanicTip.hidden ? 'Last 3 presses' : 'New on this board'
+  renderHistory()
+  byId('board-rules').querySelectorAll('button').forEach(button =>
+    button.setAttribute('aria-expanded', String(visibleTips.some(({ id }) => id === button.dataset.rule))))
   board.querySelectorAll('.tip-target').forEach(cell => cell.classList.remove('tip-target'))
   stage.classList.toggle('tip-edge', visibleTips.some(({ id }) => id === 'wrap'))
   for (const { target } of visibleTips) {
     if (target) board.querySelector(target)?.classList.add('tip-target')
   }
+}
+
+// Show what each kind of light does. Boards with two patterns get a group for each shape.
+function renderHistory() {
+  const puzzle = day.puzzles[index]
+  const shapes = lightShapes(puzzle)
+  const recent = [...new Set(rounds[index].recent)]
+  const tipOpen = visibleTips.length > 0
+  const groups = puzzle.split ? ['round', 'square'] : ['round']
+  const diagram = cell => {
+    const mask = columns[cell] ?? 0n
+    const item = node('li')
+    const flipped = cellsIn(puzzle.size).filter(i => hasBit(mask, i))
+    item.append(miniature(mask, puzzle.size, { current: cell, shapes }),
+      node('span', 'sr-only', `Pressed ${position(cell, puzzle.size)}. Flipped ` + (flipped.map(i => position(i, puzzle.size)).join('; ') || 'no lights')))
+    return item
+  }
+  byId('history').replaceChildren(...groups.map(shape => {
+    const presses = recent.filter(cell => shapes[cell] === shape).slice(0, puzzle.split ? 2 : 3)
+    const group = node('div', 'history-group')
+    const list = node('ol')
+    if (puzzle.split) {
+      const label = node('h3')
+      const key = node('i', 'shape-key')
+      key.dataset.shape = shape
+      label.append(key, shape === 'round' ? 'Round lights' : 'Square lights')
+      group.append(label)
+    }
+    list.setAttribute('aria-label', puzzle.split ? `Presses of ${shape} lights` : 'Recent presses')
+    list.append(...presses.map(diagram))
+    group.append(presses.length ? list : node('p', 'untried', 'Not tried yet'))
+    return group
+  }))
+  const empty = recent.length === 0
+  byId('empty-history').hidden = tipOpen || !empty || Boolean(puzzle.split)
+  byId('history').hidden = tipOpen || (empty && !puzzle.split)
+  byId('history').classList.toggle('history--split', Boolean(puzzle.split))
+  const title = byId('history-heading')
+  title.textContent = tipOpen ? 'On this board' : 'What your presses flipped'
+  title.classList.toggle('sr-only', Boolean(puzzle.split) && !tipOpen)
+}
+
+// The rules on a board stay one tap away after their first tip closes.
+function renderBoardRules() {
+  const rules = byId('board-rules')
+  rules.hidden = boardMechanics.length === 0
+  rules.replaceChildren(...boardMechanics.map(mechanic => {
+    const button = node('button', 'rule', mechanic.name)
+    button.type = 'button'
+    button.dataset.rule = mechanic.id
+    button.setAttribute('aria-controls', 'mechanic-tip')
+    button.addEventListener('click', () => {
+      const open = visibleTips.length === 1 && visibleTips[0].id === mechanic.id
+      visibleTips = open ? [] : [mechanic]
+      renderMechanicTips()
+      tipAnnouncement.textContent = open ? '' : mechanic.text
+    })
+    return button
+  }))
 }
 
 function showMechanicTips() {
@@ -287,15 +347,7 @@ function refreshBoard() {
   restart.hidden = solved
   next.hidden = !solved
   next.textContent = index === day.puzzles.length - 1 ? 'See results' : 'Next puzzle'
-  byId('empty-history').hidden = round.recent.length > 0 || visibleTips.length > 0
-  byId('history').replaceChildren(...round.recent.map(cell => {
-    const row = node('li')
-    const mask = columns[cell] ?? 0n
-    const flipped = cellsIn(puzzle.size).filter(i => hasBit(mask, i))
-    row.append(miniature(mask, puzzle.size, { current: cell }),
-      node('span', 'sr-only', `Pressed ${position(cell, puzzle.size)}. Flipped ` + (flipped.map(i => position(i, puzzle.size)).join('; ') || 'no lights')))
-    return row
-  }))
+  renderHistory()
 }
 
 function renderPuzzle() {
@@ -369,6 +421,7 @@ function renderPuzzle() {
   stage.classList.add('booting')
   flashTimer = setTimeout(settle, 1100)
   boardMechanics = mechanics.filter(({ target }) => target ? board.querySelector(target) : puzzle.wrap)
+  renderBoardRules()
   showMechanicTips()
   if (assist.checked && !round.assisted && round.bits !== puzzle.goal.bits) void perform('assist')
   refreshBoard()

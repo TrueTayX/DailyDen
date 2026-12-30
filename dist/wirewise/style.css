@@ -119,13 +119,25 @@ button.primary:not(:disabled):hover { background: var(--hot); }
 .counters div:last-child dd { color: var(--muted); font-weight: 400; }
 .history-panel { min-height: 7rem; }
 #empty-history { margin-top: .4rem; color: var(--muted); font-size: .9rem; line-height: 1.45; }
-.history { display: grid; grid-template-columns: repeat(3, 4.6rem); gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
-.history li { padding: .3rem; border-radius: .5rem; background: var(--board); }
-.history li:not(:first-child) { opacity: .6; }
+.history { --mini: 4.6rem; margin-top: .5rem; }
+.history ol { display: flex; gap: .6rem; margin: 0; padding: 0; list-style: none; }
+.history li { flex: 0 1 var(--mini); padding: .3rem; border-radius: .5rem; background: var(--board); }
+.history li:not(:first-child) { opacity: .65; }
+.history .mini span { border-radius: 50%; }
+.history .mini [data-shape="square"] { border-radius: 15%; }
+.history--split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 0; }
+.history h3 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; font-weight: 400; line-height: 1.3; }
+.shape-key { width: .8em; aspect-ratio: 1; border: 2px solid var(--light); border-radius: 50%; }
+.shape-key[data-shape="square"] { border-radius: 15%; }
+.untried { display: grid; place-items: center; width: calc(var(--mini) * 2 + .6rem); max-width: 100%; height: var(--mini); border: 2px dashed var(--line); border-radius: .5rem; color: var(--muted); font-size: .85rem; }
+.board-rules { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
+.rule { position: relative; min-height: 32px; padding: .2rem .8rem; border-color: var(--cyan); border-radius: 1rem; color: var(--cyan); font-size: .85rem; }
+.rule::after { content: ''; position: absolute; inset: -6px -3px; }
+.rule[aria-expanded="true"] { background: var(--cyan); color: #0d2b32; }
+button.rule[aria-expanded="true"]:hover { background: var(--cyan); }
 .mechanic-tip { display: grid; gap: .5rem; justify-items: start; margin-top: .4rem; }
 .mechanic-tip .mechanics { margin: 0; padding: 0; list-style: none; font-size: .9rem; line-height: 1.45; }
 .mechanic-tip li + li { margin-top: .4rem; }
-.history:has(~ #mechanic-tip:not([hidden])) { display: none; }
 
 /* The board */
 .stage {
@@ -324,8 +336,8 @@ dialog li::marker { color: var(--light); font-weight: 700; }
   .puzzle-heading > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; }
   .puzzle-heading h2 { font-size: 1rem; }
   .string { flex-basis: 7.6rem; margin-block: -.1rem; }
-  .reference-panel { grid-template-columns: 6.6rem minmax(0, 1fr); grid-template-rows: auto 1fr; gap: .35rem .9rem; }
-  .goal-panel { grid-row: 1 / 3; gap: .25rem; align-content: start; }
+  .reference-panel { grid-template-columns: 6.6rem minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: .35rem .9rem; }
+  .goal-panel { grid-row: 1 / 4; gap: .25rem; align-content: start; }
   #goal { width: 6.6rem; padding: 3px; }
   #goal-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #goal-name { font-size: .85rem; white-space: nowrap; }
@@ -335,9 +347,17 @@ dialog li::marker { color: var(--light); font-weight: 700; }
   .counters div { display: flex; align-items: baseline; gap: .35rem; }
   .counters dt { font-size: .8rem; }
   .counters dd { font-size: 1.15rem; }
-  .history-panel { min-height: 5.6rem; }
+  .history-panel { min-height: 5.1rem; }
   .reference-panel h2 { font-size: .8rem; }
-  .history { grid-template-columns: repeat(3, minmax(0, 3.9rem)); gap: .4rem; margin-top: .3rem; }
+  .history { --mini: 3.7rem; margin-top: .3rem; }
+  .history ol { gap: .3rem; }
+  .history li { padding: .2rem; }
+  .history--split { gap: .6rem; margin-top: 0; }
+  .history h3 { margin-bottom: .3rem; font-size: .8rem; }
+  .untried { width: 100%; font-size: .8rem; }
+  .board-rules { grid-column: 2; gap: .4rem; margin-block: -.1rem -.15rem; }
+  .rule { min-height: 26px; padding: .05rem .65rem; font-size: .8rem; box-shadow: none; }
+  .rule::after { inset: -9px -3px; }
   .history .mini { gap: 1px; }
   #empty-history, .mechanic-tip { margin-top: .2rem; }
   #empty-history, .mechanic-tip .mechanics { font-size: .85rem; line-height: 1.35; }
@@ -364,8 +384,12 @@ dialog li::marker { color: var(--light); font-weight: 700; }
   .reference-panel { grid-template-columns: 5.8rem minmax(0, 1fr); column-gap: .7rem; }
   #goal { width: 5.8rem; }
   .counters { gap: .2rem .7rem; }
-  .history { grid-template-columns: repeat(3, 3.2rem); }
+  .history { --mini: 3rem; }
+  .history--split { gap: .4rem; }
+  .rule { padding-inline: .5rem; font-size: .75rem; }
+  .history h3 { font-size: .72rem; gap: .25rem; }
   .goal-panel { max-width: 5.8rem; }
+  .stage { width: min(100% - 10px, max(var(--board-width), 17rem, calc(var(--size) * 44px + 2 * var(--pad)))); }
   #goal-name { font-size: .8rem; }
 }
 

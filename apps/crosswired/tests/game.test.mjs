@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { bit, applyPresses, asBits, asMask, flipSets, stampMask } from '../public/engine.mjs'
 import { STAMPS } from '../public/stamps.mjs'
-import { applyMove, freshRound, rating, restoreRound, shareResult } from '../public/game.mjs'
+import { applyMove, freshRound, rating, rememberPress, restoreRound, shareResult } from '../public/game.mjs'
 import { GAME_NAME } from '../public/config.mjs'
 import { lightShapes } from '../public/lights.mjs'
 import { generateCalendar } from '../scripts/calendar.mjs'
@@ -160,4 +160,11 @@ test('pictures replace abstract goals without changing any solution', async () =
       assert.equal(goalKey(reserve), goalKey(day.puzzles[reserve.index - 1]))
     }
   }
+})
+
+test('press memory keeps each light shape separately and skips repeats', () => {
+  const shapes = ['round', 'square', 'round', 'round', 'round']
+  assert.deepEqual([1, 0, 2, 3, 2, 4].reduce((recent, cell) => rememberPress(recent, cell, shapes), []), [4, 2, 3, 1])
+  const remembered = { ...freshRound(puzzle), recent: [2, 3, 4, 1] }
+  assert.deepEqual(restoreRound(puzzle, remembered), remembered)
 })
