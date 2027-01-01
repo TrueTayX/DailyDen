@@ -1,4 +1,4 @@
-import { getPuzzleDate } from './game-daily.mjs?v=573ffc36ef'
+import { getPuzzleDate } from './game-daily.mjs?v=466acb300e'
 
 const dayInMs = 86_400_000
 

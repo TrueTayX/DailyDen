@@ -67,6 +67,13 @@ export function rating(round, puzzle) {
   return index === -1 ? RATINGS.at(-1) : RATINGS[index]
 }
 
+// The number of the earlier puzzle that day whose pattern a light shape repeats, or 0.
+export function metInPuzzle(puzzles, index, shape = 'round') {
+  const { stamps, wrap } = puzzles[index]
+  const { name } = shape === 'square' ? stamps.B : stamps.A
+  return puzzles.slice(0, index).findIndex(old => !old.split && old.stamps.A.name === name && old.wrap === wrap) + 1
+}
+
 export const perfectSet = (rounds, puzzles) =>
   rounds.every((round, i) => rating(round, puzzles[i]) === RATINGS[0])
 

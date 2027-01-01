@@ -1,7 +1,7 @@
-import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs?v=573ffc36ef'
-import { asMask, asBits, hasBit } from './engine.mjs?v=573ffc36ef'
-import { solve } from './solver.mjs?v=573ffc36ef'
-import { lightShapes } from './lights.mjs?v=573ffc36ef'
+import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs?v=466acb300e'
+import { asMask, asBits, hasBit } from './engine.mjs?v=466acb300e'
+import { solve } from './solver.mjs?v=466acb300e'
+import { lightShapes } from './lights.mjs?v=466acb300e'
 
 // Keep the latest different presses of each light shape, newest first, so
 // trying round lights never pushes out what a square light showed.
@@ -65,6 +65,13 @@ export function applyMove(round, puzzle, columns, type, cell) {
 export function rating(round, puzzle) {
   const index = RATING_THRESHOLDS[puzzle.tier].findIndex(limit => round.presses - puzzle.par <= limit)
   return index === -1 ? RATINGS.at(-1) : RATINGS[index]
+}
+
+// The number of the earlier puzzle that day whose pattern a light shape repeats, or 0.
+export function metInPuzzle(puzzles, index, shape = 'round') {
+  const { stamps, wrap } = puzzles[index]
+  const { name } = shape === 'square' ? stamps.B : stamps.A
+  return puzzles.slice(0, index).findIndex(old => !old.split && old.stamps.A.name === name && old.wrap === wrap) + 1
 }
 
 export const perfectSet = (rounds, puzzles) =>

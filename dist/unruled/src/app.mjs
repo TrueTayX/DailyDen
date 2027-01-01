@@ -1,9 +1,9 @@
-import { challengeForDay, challengeForPlaytest, countdown, formatDay, localDay, nextLocalMidnight } from './calendar.mjs?v=573ffc36ef'
-import { createStore, score, shareText } from './progress.mjs?v=573ffc36ef'
-import { playerProfile } from './profile.mjs?v=573ffc36ef'
-import { createAnalytics } from './analytics.mjs?v=573ffc36ef'
-import { sceneView } from './scenes.mjs?v=573ffc36ef'
-import { games } from './games.mjs?v=573ffc36ef'
+import { challengeForDay, challengeForPlaytest, countdown, formatDay, localDay, nextLocalMidnight } from './calendar.mjs?v=466acb300e'
+import { createStore, score, shareText } from './progress.mjs?v=466acb300e'
+import { playerProfile } from './profile.mjs?v=466acb300e'
+import { createAnalytics } from './analytics.mjs?v=466acb300e'
+import { sceneView } from './scenes.mjs?v=466acb300e'
+import { games } from './games.mjs?v=466acb300e'
 
 const icons = {
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',

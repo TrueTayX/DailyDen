@@ -1,6 +1,6 @@
-import { $, cards, format, sourceCSV, table } from './report.mjs?v=573ffc36ef'
-import { crop } from './crop-report.mjs?v=573ffc36ef'
-import { wire } from './wire-report.mjs?v=573ffc36ef'
+import { $, cards, format, sourceCSV, table } from './report.mjs?v=466acb300e'
+import { crop } from './crop-report.mjs?v=466acb300e'
+import { wire } from './wire-report.mjs?v=466acb300e'
 
 const endpoint = '/api/home-analytics/events'
 const dayMs = 86400000

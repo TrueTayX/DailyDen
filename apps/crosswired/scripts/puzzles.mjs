@@ -133,13 +133,30 @@ export const signature = puzzle => JSON.stringify([
 ])
 export const goalKey = puzzle => `${puzzle.size}:${puzzle.goal.bits}`
 
+// How many lights the shortest answer flips more than once. At 0, each press
+// stands alone, so the lights left to fix look like copies of the pattern.
+export function overlap(columns, presses) {
+  const used = columns.filter((_, cell) => hasBit(presses, cell))
+  return used.reduce((sum, mask) => sum + countBits(mask), 0) - countBits(used.reduce((all, mask) => all | mask, 0n))
+}
+
+// Whether the answer has an order in which every press leaves fewer wrong lights.
+export function everyPressHelps(columns, difference, presses) {
+  const visit = (wrong, left) => !left.length || left.some(cell =>
+    countBits(wrong ^ columns[cell]) < countBits(wrong) && visit(wrong ^ columns[cell], left.filter(other => other !== cell)))
+  return visit(difference, columns.map((_, cell) => cell).filter(cell => hasBit(presses, cell)))
+}
+
+export function isGentle(columns, difference, presses, { maxOverlap }) {
+  return overlap(columns, presses) <= maxOverlap && everyPressHelps(columns, difference, presses)
+}
+
 export function makePuzzle(spec, seed, reject) {
-  const { day, index, a, b, size, mode, partition, hard, showcase } = spec
+  const { day, index, a, b, size, mode, partition, hard, showcase, par, gentle } = spec
   const tier = TIERS[index - 1]
-  const min = PAR_RANGES[index - 1][0]
-  const max = PAR_RANGES[index - 1][1]
+  const [min, max] = par ?? PAR_RANGES[index - 1]
   const random = rng(seed)
-  for (let trial = 0; trial < 48; trial += 1) {
+  for (let trial = 0; trial < (par ? 400 : 48); trial += 1) {
     const blocked = mode === 'blocked'
       ? shuffle(cellsIn(size), random).slice(0, 3 + random(3)).sort((a, b) => a - b).map(cell => cellCoordinates(cell, size))
       : []
@@ -147,8 +164,8 @@ export function makePuzzle(spec, seed, reject) {
     const puzzle = { id: `cw-${String(day).padStart(4, '0')}-${index}`, day, index, tier, size,
       wrap: mode === 'wrap', blocked, split, stamps: { A: a, B: b }, seed, generator: GENERATOR }
     const columns = flipSets(puzzle)
-    const probe = probeNumber(puzzle, columns)
-    if (!Number.isFinite(probe)) {
+    let probe = par ? null : probeNumber(puzzle, columns)
+    if (!par && !Number.isFinite(probe)) {
       if (mode !== 'blocked' && partition !== 'random') return null
       continue
     }
@@ -157,11 +174,12 @@ export function makePuzzle(spec, seed, reject) {
       : index === 3 ? 5 + random(GOALS.length + 4)
       : random(GOALS.length + 12), random)
     if (index > 1 && (countBits(goal) < 2 || goal === bit(size ** 2) - 1n)) continue
-    const k = Math.max(a.name === 'self-only' ? 4 : 0, min + (hard && index > 1 ? Math.min(2, max - min) : showcase ? 0 : random(1 + Math.min(1, max - min))))
+    const k = par ? min + random(1 + max - min) : Math.max(a.name === 'self-only' ? 4 : 0, min + (hard && index > 1 ? Math.min(2, max - min) : showcase ? 0 : random(1 + Math.min(1, max - min))))
     const candidates = shuffle(cellsIn(size).filter(cell => columns[cell]), random)
     const basis = []
     let difference = 0n
     let taken = 0
+    let seeded = 0n
     for (const cell of candidates) {
       let vector = columns[cell]
       for (const [pivot, entry] of basis) {
@@ -170,15 +188,20 @@ export function makePuzzle(spec, seed, reject) {
       if (!vector) continue
       basis.push([bit(vector.toString(2).length - 1), vector])
       difference ^= columns[cell]
+      seeded |= bit(cell)
       taken += 1
       if (taken === k) break
     }
     if (taken < k || countBits(difference) < 4) continue
+    if (gentle && !isGentle(columns, difference, seeded, gentle)) continue
     const symmetry = symmetryFlag(difference, size)
     if (index > 1 && symmetry) continue
     const answer = solve(columns, difference, 18)
     if (!answer || answer.par < min || answer.par > max || k - answer.par >= 2) continue
     if (applyPresses(columns, answer.presses) !== difference) throw new Error('Solver failed for ' + puzzle.id)
+    if (gentle && !isGentle(columns, difference, answer.presses, gentle)) continue
+    probe ??= probeNumber(puzzle, columns)
+    if (!Number.isFinite(probe)) continue
     puzzle.goal = { name, bits: asBits(goal, size) }
     puzzle.start = asBits(goal ^ difference, size)
     puzzle.par = answer.par
