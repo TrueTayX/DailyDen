@@ -3,7 +3,7 @@ import { gameAnalytics, referralSource } from '../assets/game-analytics.mjs'
 import { buttonName } from './buttons.mjs'
 import { BETA, GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs'
 import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs'
-import { applyMove, freshRound, isFreeTest, perfectSet, rating, restoreRound, shareResult } from './game.mjs'
+import { applyMove, freshRound, isFreeTest, metInPuzzle, perfectSet, rating, restoreRound, shareResult } from './game.mjs'
 import { lightShapes } from './lights.mjs'
 import { canVibrate, createSound, sparks } from './effects.mjs'
 import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs'
@@ -112,6 +112,7 @@ function renderHistory() {
   const shapes = lightShapes(puzzle)
   const recent = [...new Set(rounds[index].recent)]
   const tipOpen = visibleTips.length > 0
+  const known = shape => metInPuzzle(day.puzzles, index, shape)
   const groups = puzzle.split ? ['round', 'square'] : ['round']
   const diagram = cell => {
     const mask = columns[cell] ?? 0n
@@ -135,7 +136,8 @@ function renderHistory() {
     list.setAttribute('aria-label', puzzle.split ? `Presses of ${shape} lights` : 'Recent presses')
     list.append(...presses.map(diagram))
     group.append(presses.length ? list
-      : node('p', 'untried', rounds[index].tested.includes(shape) ? 'Not tried yet' : 'First press is free'))
+      : node('p', 'untried', rounds[index].tested.includes(shape) ? 'Not tried yet'
+        : known(shape) ? `Same as puzzle ${known(shape)}` : 'First press is free'))
     return group
   }))
   const empty = recent.length === 0
@@ -293,7 +295,10 @@ function renderPuzzle() {
   byId('play').hidden = false
   heading.textContent = `Puzzle ${index + 1} of ${day.puzzles.length}`
   byId('tier').textContent = puzzle.tier
-  byId('empty-history').textContent = 'Your first press is a free test. See which lights flip before they flip back.'
+  const known = metInPuzzle(day.puzzles, index)
+  byId('empty-history').textContent = known
+    ? `Same pattern as puzzle ${known}. Your first press is still free.`
+    : 'Your first press is a free test. See which lights flip before they flip back.'
   byId('par').textContent = puzzle.par
   byId('goal-name').textContent = goalName(puzzle)
   const goal = miniature(asMask(puzzle.goal.bits), size, { shapes })

@@ -1,8 +1,8 @@
-import { asBits, asMask, cellsIn, flipSets, hasBit } from './engine.mjs?v=573ffc36ef'
-import { miniature } from './panel.mjs?v=573ffc36ef'
-import { createPracticeBoard } from './practice.mjs?v=573ffc36ef'
-import { solve } from './solver.mjs?v=573ffc36ef'
-import { STAMPS } from './stamps.mjs?v=573ffc36ef'
+import { asBits, asMask, cellsIn, flipSets, hasBit } from './engine.mjs?v=466acb300e'
+import { miniature } from './panel.mjs?v=466acb300e'
+import { createPracticeBoard } from './practice.mjs?v=466acb300e'
+import { solve } from './solver.mjs?v=466acb300e'
+import { STAMPS } from './stamps.mjs?v=466acb300e'
 
 const picture = '#.##.#.#.'
 export const LESSON = {
@@ -54,7 +54,7 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
     record('tour_complete')
     find('step').textContent = ''
     find('title').textContent = presses === LESSON.par ? 'Perfect! You found the shortest way.' : 'You did it!'
-    find('text').textContent = 'Each daily puzzle hides a new pattern. Test it for free, then match the goal in as few presses as you can.'
+    find('text').textContent = 'Each daily puzzle hides a pattern. Test it for free, then match the goal in as few presses as you can.'
     find('reset').hidden = true
     find('skip').hidden = true
     find('done').hidden = false

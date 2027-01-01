@@ -1,15 +1,15 @@
-import { getPuzzleDate, dayStreak, nextPuzzleMidnight, gameStorage, copyText } from '../assets/game-daily.mjs?v=573ffc36ef'
-import { gameAnalytics, referralSource } from '../assets/game-analytics.mjs?v=573ffc36ef'
-import { buttonName } from './buttons.mjs?v=573ffc36ef'
-import { BETA, GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs?v=573ffc36ef'
-import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs?v=573ffc36ef'
-import { applyMove, freshRound, isFreeTest, perfectSet, rating, restoreRound, shareResult } from './game.mjs?v=573ffc36ef'
-import { lightShapes } from './lights.mjs?v=573ffc36ef'
-import { canVibrate, createSound, sparks } from './effects.mjs?v=573ffc36ef'
-import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs?v=573ffc36ef'
-import { playerStats, timeLeft } from './stats.mjs?v=573ffc36ef'
-import { setupTutorial } from './tutorial.mjs?v=573ffc36ef'
-import { renderHelp } from './help.mjs?v=573ffc36ef'
+import { getPuzzleDate, dayStreak, nextPuzzleMidnight, gameStorage, copyText } from '../assets/game-daily.mjs?v=466acb300e'
+import { gameAnalytics, referralSource } from '../assets/game-analytics.mjs?v=466acb300e'
+import { buttonName } from './buttons.mjs?v=466acb300e'
+import { BETA, GAME_ID, GAME_NAME, GAME_SLUG, HINT_COST, RATINGS } from './config.mjs?v=466acb300e'
+import { asBits, asMask, cellCoordinates, cellsIn, flipSets, hasBit } from './engine.mjs?v=466acb300e'
+import { applyMove, freshRound, isFreeTest, metInPuzzle, perfectSet, rating, restoreRound, shareResult } from './game.mjs?v=466acb300e'
+import { lightShapes } from './lights.mjs?v=466acb300e'
+import { canVibrate, createSound, sparks } from './effects.mjs?v=466acb300e'
+import { createAnimator, draw, makeLight, miniature, node, position, renderPanel } from './panel.mjs?v=466acb300e'
+import { playerStats, timeLeft } from './stats.mjs?v=466acb300e'
+import { setupTutorial } from './tutorial.mjs?v=466acb300e'
+import { renderHelp } from './help.mjs?v=466acb300e'
 
 const byId = id => document.getElementById(id)
 const board = byId('board')
@@ -112,6 +112,7 @@ function renderHistory() {
   const shapes = lightShapes(puzzle)
   const recent = [...new Set(rounds[index].recent)]
   const tipOpen = visibleTips.length > 0
+  const known = shape => metInPuzzle(day.puzzles, index, shape)
   const groups = puzzle.split ? ['round', 'square'] : ['round']
   const diagram = cell => {
     const mask = columns[cell] ?? 0n
@@ -135,7 +136,8 @@ function renderHistory() {
     list.setAttribute('aria-label', puzzle.split ? `Presses of ${shape} lights` : 'Recent presses')
     list.append(...presses.map(diagram))
     group.append(presses.length ? list
-      : node('p', 'untried', rounds[index].tested.includes(shape) ? 'Not tried yet' : 'First press is free'))
+      : node('p', 'untried', rounds[index].tested.includes(shape) ? 'Not tried yet'
+        : known(shape) ? `Same as puzzle ${known(shape)}` : 'First press is free'))
     return group
   }))
   const empty = recent.length === 0
@@ -293,7 +295,10 @@ function renderPuzzle() {
   byId('play').hidden = false
   heading.textContent = `Puzzle ${index + 1} of ${day.puzzles.length}`
   byId('tier').textContent = puzzle.tier
-  byId('empty-history').textContent = 'Your first press is a free test. See which lights flip before they flip back.'
+  const known = metInPuzzle(day.puzzles, index)
+  byId('empty-history').textContent = known
+    ? `Same pattern as puzzle ${known}. Your first press is still free.`
+    : 'Your first press is a free test. See which lights flip before they flip back.'
   byId('par').textContent = puzzle.par
   byId('goal-name').textContent = goalName(puzzle)
   const goal = miniature(asMask(puzzle.goal.bits), size, { shapes })

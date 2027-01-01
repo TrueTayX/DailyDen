@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { applyPresses, asMask, cellIndex, cellsIn, countBits, flipSets } from '../public/engine.mjs'
 import { GAME_ID, GAME_SLUG, PAR_RANGES, PROBE_LIMITS, TIERS } from '../public/config.mjs'
 import { STAMPS } from '../public/stamps.mjs'
-import { dateFor, familyNames, FAMILY_RELEASES, STAMP_COOLDOWN, GOAL_COOLDOWN } from './calendar.mjs'
-import { goalKey, markedCells, probeNumber, signature, symmetryFlag } from './puzzles.mjs'
+import { dateFor, familyNames, FAMILY_RELEASES, STAMP_COOLDOWN, GOAL_COOLDOWN, RAMP_COOLDOWN, RAMP_FROM, rampRules, SIMPLE, WARMUP_REPEAT } from './calendar.mjs'
+import { goalKey, isGentle, markedCells, probeNumber, signature, symmetryFlag } from './puzzles.mjs'
 import { solve } from '../public/solver.mjs'
 import { independentPar } from './independent-par.mjs'
 
@@ -28,7 +28,7 @@ if (/^[a-f0-9]{40}$/.test(base ?? '') && !/^0+$/.test(base)) {
     }
   }
 }
-const signatures = new Set()
+const signatures = new Map()
 const lastFamily = new Map()
 const lastGoal = new Map()
 const usage = new Map()
@@ -64,8 +64,16 @@ function verifyPuzzle(puzzle, independent) {
   assert.equal(probe, puzzle.metrics.probe, puzzle.id)
   assert.ok(probe >= 1 && probe <= PROBE_LIMITS[index - 1], puzzle.id)
   const key = signature(puzzle)
-  assert.ok(!signatures.has(key), puzzle.id)
-  signatures.add(key)
+  const ramp = dateFor(puzzle.day) >= RAMP_FROM
+  const repeat = ramp && index === 1 && Math.abs(puzzle.day - signatures.get(key)) >= WARMUP_REPEAT
+  assert.ok(!signatures.has(key) || repeat, puzzle.id)
+  signatures.set(key, puzzle.day)
+  if (ramp) {
+    const rule = rampRules(new Date(dateFor(puzzle.day)).getUTCDay())[index - 1]
+    assert.ok(par >= rule.par[0] && par <= rule.par[1], puzzle.id)
+    if (rule.gentle) assert.ok(isGentle(columns, difference, found.presses, rule.gentle), puzzle.id)
+    if (index < 3) assert.ok(SIMPLE.includes(puzzle.stamps.A.name), puzzle.id)
+  }
   if (independent) {
     assert.equal(independentPar(columns, difference, par), par, puzzle.id)
     independentlyChecked += 1
@@ -82,9 +90,15 @@ for (const [i, day] of calendar.entries()) {
   assert.ok(names.length === 2 || names.length === 3)
   for (const name of names) {
     assert.ok(day.number >= (FAMILY_RELEASES[name] ?? 1), name)
-    assert.ok(day.number - (lastFamily.get(name) ?? -Infinity) > STAMP_COOLDOWN, name)
+    assert.ok(day.number - (lastFamily.get(name) ?? -Infinity) > (day.date >= RAMP_FROM ? RAMP_COOLDOWN : STAMP_COOLDOWN), name)
     lastFamily.set(name, day.number)
     usage.set(name, (usage.get(name) ?? 0) + 1)
+  }
+  if (day.date >= RAMP_FROM) {
+    const [warmup, second, third, finale] = day.puzzles.map(p => p.stamps)
+    assert.equal(second.A.name, warmup.A.name, day.date)
+    assert.notEqual(third.A.name, warmup.A.name, day.date)
+    assert.deepEqual([finale.A.name, finale.B.name], [warmup.A.name, third.A.name], day.date)
   }
   for (const puzzle of day.puzzles) {
     if (puzzle.index > 1) {

@@ -3,14 +3,14 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { bit, applyPresses, asBits, asMask, flipSets, stampMask } from '../public/engine.mjs'
 import { STAMPS } from '../public/stamps.mjs'
-import { applyMove, freshRound, isFreeTest, perfectSet, rating, rememberPress, restoreRound, shareResult } from '../public/game.mjs'
+import { applyMove, freshRound, isFreeTest, metInPuzzle, perfectSet, rating, rememberPress, restoreRound, shareResult } from '../public/game.mjs'
 import { GAME_NAME } from '../public/config.mjs'
 import { lightShapes } from '../public/lights.mjs'
-import { generateCalendar } from '../scripts/calendar.mjs'
+import { generateCalendar, RAMP_FROM, rampRules, SIMPLE } from '../scripts/calendar.mjs'
 import { solve } from '../public/solver.mjs'
 import { wiresFor } from '../public/wires.mjs'
 import { PICTURES, paintGoals } from '../scripts/pictures.mjs'
-import { goalKey, rng, shuffle, signature } from '../scripts/puzzles.mjs'
+import { goalKey, isGentle, rng, shuffle, signature } from '../scripts/puzzles.mjs'
 import { GOAL_COOLDOWN } from '../scripts/calendar.mjs'
 import { independentPar } from '../scripts/independent-par.mjs'
 import { dayKey, dayStreak, gameStorage } from '../../../packages/game/daily.mjs'
@@ -145,6 +145,25 @@ test('a hint recommends a legal move from the current board and charges once', (
 
 test('calendar generation is reproducible on a small fixture', () => {
   assert.deepEqual(generateCalendar(2, 6109321), generateCalendar(2, 6109321))
+})
+
+test('the easier ramp teaches a simple pattern, adds a second, then combines them', async () => {
+  const { calendar } = JSON.parse(await readFile(new URL('../content/calendar.json', import.meta.url), 'utf8'))
+  const first = calendar.findIndex(day => day.date === RAMP_FROM)
+  const made = generateCalendar(first + 7, 6109321).calendar
+  assert.deepEqual(made.slice(0, first), calendar.slice(0, first))
+  for (const { date, puzzles } of made.slice(first)) {
+    const rules = rampRules(new Date(date).getUTCDay())
+    assert.ok(SIMPLE.includes(puzzles[0].stamps.A.name))
+    assert.deepEqual([1, 2, 3].map(i => metInPuzzle(puzzles, i)), [1, 0, 1])
+    puzzles.forEach((p, i) => {
+      assert.ok(p.par >= rules[i].par[0] && p.par <= rules[i].par[1], p.id)
+      const columns = flipSets(p)
+      const difference = asMask(p.start) ^ asMask(p.goal.bits)
+      if (rules[i].gentle) assert.ok(isGentle(columns, difference, solve(columns, difference).presses, rules[i].gentle), p.id)
+    })
+    assert.equal(metInPuzzle(puzzles, 3, 'square'), puzzles[2].wrap === puzzles[3].wrap ? 3 : 0)
+  }
 })
 
 test('Pacific rollover handles both offsets and storage failure falls back to memory', () => {

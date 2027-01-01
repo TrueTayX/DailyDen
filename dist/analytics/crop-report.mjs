@@ -1,4 +1,4 @@
-import { $, cards, duration, format, funnel, gameReport, panel, returnRate, totals } from './report.mjs?v=573ffc36ef'
+import { $, cards, duration, format, funnel, gameReport, panel, returnRate, totals } from './report.mjs?v=466acb300e'
 
 const buttons = {
   'help-button': 'How to play', 'settings-button': 'Settings', pickup: 'Pick up tile',

@@ -1,8 +1,8 @@
-import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs?v=573ffc36ef'
-import { calm } from './effects.mjs?v=573ffc36ef'
-import { node } from './panel.mjs?v=573ffc36ef'
-import { createPracticeBoard } from './practice.mjs?v=573ffc36ef'
-import { STAMPS } from './stamps.mjs?v=573ffc36ef'
+import { HINT_COST, RATINGS, RATING_THRESHOLDS } from './config.mjs?v=466acb300e'
+import { calm } from './effects.mjs?v=466acb300e'
+import { node } from './panel.mjs?v=466acb300e'
+import { createPracticeBoard } from './practice.mjs?v=466acb300e'
+import { STAMPS } from './stamps.mjs?v=466acb300e'
 
 const stamp = name => STAMPS.find(entry => entry.name === name)
 const example = (name, extra = {}) => ({

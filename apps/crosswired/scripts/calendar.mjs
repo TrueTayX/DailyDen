@@ -9,6 +9,24 @@ export const FAMILY_RELEASES = {
   'knight-only': 15, 'distance-2-diamond': 29, 'transpose-partner': 43,
   'quad-mirror': 57, 'rotation-group': 71,
 }
+// From this date each set starts easy and ends hard. The warm-up has a simple
+// pattern and no overlap, puzzle 2 uses that pattern on a bigger board, puzzle 3
+// has a new pattern, and the finale has both. Friday and Saturday are the hard days.
+export const RAMP_FROM = '2027-01-04'
+export const RAMP_COOLDOWN = 7
+// There are only so many simple 4 by 4 boards, so a warm-up can return after a year.
+export const WARMUP_REPEAT = 365
+export const SIMPLE = ['domino-right', 'domino-down', 'horizontal-trio', 'vertical-trio', 'diagonal-pair',
+  'l-shape', 'right-and-below', 'up-and-right', 'plus', 'square']
+export const rampRules = weekday => {
+  const hard = weekday === 5 || weekday === 6
+  return [
+    { par: [2, 2], gentle: { maxOverlap: 0 } },
+    { par: hard ? [3, 4] : [3, 3], gentle: { maxOverlap: 2 } },
+    { par: hard ? [4, 5] : [4, 4], gentle: { maxOverlap: 6 } },
+    hard ? { par: [5, 7] } : { par: [5, 5], gentle: { maxOverlap: 10 } },
+  ]
+}
 const dayMs = 86_400_000
 export const dateFor = number => new Date(Date.parse(EPOCH) + (number - 1) * dayMs).toISOString().slice(0, 10)
 export const familyNames = puzzles => [...new Set(puzzles.flatMap(puzzle =>
@@ -43,7 +61,9 @@ export function generateCalendar(days = 800, seed = CALENDAR_SEED, progress = ()
   const used = new Map()
   const last = new Map()
   const goals = new Map()
-  const signatures = new Set()
+  const signatures = new Map()
+  const isUsed = (puzzle, number) => signatures.has(signature(puzzle))
+    && !(puzzle.index === 1 && dateFor(number) >= RAMP_FROM && number - signatures.get(signature(puzzle)) >= WARMUP_REPEAT)
   const calendar = []
   const pool = []
   function sorted(stamps, day, role) {
@@ -58,6 +78,48 @@ export function generateCalendar(days = 800, seed = CALENDAR_SEED, progress = ()
     return shuffle(stamps, random).sort((a, b) => rank(a) - rank(b))
   }
 
+  function rampDay(number, weekday) {
+    const rules = rampRules(weekday)
+    const hard = weekday === 5 || weekday === 6
+    const rested = STAMPS.filter(stamp => number >= (FAMILY_RELEASES[stamp.name] ?? 1)
+      && number - (last.get(stamp.name) ?? -Infinity) > RAMP_COOLDOWN)
+    // Least used first, by chance among equals. The hardest patterns wait for Thursday to Saturday.
+    const late = weekday >= 4
+    const order = stamps => shuffle(stamps, random).sort((a, b) => (used.get(a.name) ?? 0) - (used.get(b.name) ?? 0))
+    const simple = order(rested.filter(stamp => SIMPLE.includes(stamp.name)))
+    const fresh = order(rested.filter(stamp => standaloneLate(stamp) && stamp.name !== 'self-only' && (late || stamp.tag !== 'A')))
+    const isSimple = stamp => Number(SIMPLE.includes(stamp.name))
+    const second = fresh.sort((a, b) => isSimple(a) - isSimple(b) || Number(late && b.tag === 'A') - Number(late && a.tag === 'A'))
+    const build = (specs, puzzles) => {
+      for (const spec of specs) {
+        const puzzle = makePuzzle(spec, random(0x100000000), p => isUsed(p, number)
+          || puzzles.some(old => old.start === p.start || goalKey(old) === goalKey(p))
+          || (p.index !== 1 && number - (goals.get(goalKey(p)) ?? -Infinity) <= GOAL_COOLDOWN))
+        if (!puzzle) return null
+        puzzles = [...puzzles, puzzle]
+      }
+      return puzzles
+    }
+    for (const a of simple) {
+      const easy = [{ a, b: null, size: 4, mode: null }, { a, b: null, size: 5, mode: null }]
+        .map((spec, i) => ({ ...spec, ...rules[i], day: number, index: i + 1, hard }))
+      const pair = build(easy, []) ?? build(easy, [])
+      if (!pair) continue
+      for (const b of second.filter(stamp => stamp !== a)) {
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const rest = [
+            { a: b, b: null, size: 5, mode: [null, 'blocked', 'wrap'][(number + attempt) % 3] },
+            { a, b, size: hard ? 6 : 5, mode: number % 4 === 0 ? 'blocked' : hard && number % 5 === 0 ? 'wrap' : null,
+              partition: PARTITIONS[(number + attempt) % PARTITIONS.length] },
+          ].map((spec, i) => ({ ...spec, ...rules[i + 2], day: number, index: i + 3, hard }))
+          const puzzles = build(rest, pair)
+          if (puzzles) return { puzzles, specs: [...easy, ...rest] }
+        }
+      }
+    }
+    return null
+  }
+
   for (let number = 1; number <= days; number += 1) {
     progress(number)
     const date = dateFor(number)
@@ -66,8 +128,9 @@ export function generateCalendar(days = 800, seed = CALENDAR_SEED, progress = ()
       && number - (last.get(stamp.name) ?? -Infinity) > STAMP_COOLDOWN)
     const warm = sorted(available.filter(stamp => stamp.tag !== 'A' && stamp.name !== 'self-only'), weekday, 'warm-up')
     const other = sorted(available, weekday)
-    let chosen
-    for (const a of warm) {
+    const ramp = date >= RAMP_FROM
+    let chosen = ramp ? rampDay(number, weekday) : null
+    for (const a of ramp ? [] : warm) {
       const warmupSpec = { a, b: null, size: 4, mode: null, day: number, index: 1,
         hard: false, showcase: weekday === 0 }
       const warmup = makePuzzle(warmupSpec, random(0x100000000), p => signatures.has(signature(p)))
@@ -106,19 +169,19 @@ export function generateCalendar(days = 800, seed = CALENDAR_SEED, progress = ()
       used.set(name, (used.get(name) ?? 0) + 1)
     }
     for (const puzzle of chosen.puzzles) {
-      signatures.add(signature(puzzle))
+      signatures.set(signature(puzzle), number)
       if (puzzle.index !== 1) goals.set(goalKey(puzzle), number)
     }
     calendar.push({ date, number, puzzles: chosen.puzzles })
     // Two same-slot replacements per day keep the reserve pool 50% larger than the schedule.
     for (const spec of shuffle(chosen.specs, random)) {
       if (pool.length >= number * 2) break
-      const replacement = makePuzzle({ ...spec, goal: chosen.puzzles[spec.index - 1].goal }, random(0x100000000), p => signatures.has(signature(p))
+      const replacement = makePuzzle({ ...spec, goal: chosen.puzzles[spec.index - 1].goal }, random(0x100000000), p => isUsed(p, number)
         || chosen.puzzles.some(old => old.start === p.start
           || (p.index === old.index ? goalKey(old) !== goalKey(p) : goalKey(old) === goalKey(p))))
       if (replacement) {
         replacement.id += '-reserve'
-        signatures.add(signature(replacement))
+        signatures.set(signature(replacement), number)
         pool.push(replacement)
       }
     }

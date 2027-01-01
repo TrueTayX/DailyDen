@@ -41,7 +41,16 @@ Run `npm run crosswired:review -- YYYY-MM-DD` and serve `reports/crosswired/` lo
 
 The 33 starter families cannot supply at least two new families per day under a 21-day cooldown. The scheduler enforces ten intervening days for each stamp family and ten for each concrete goal board. All-off and all-on warm-ups cycle separately. Five advanced families become eligible at two-week intervals. The generator balances uses within tier and probe limits. Human playtesting and difficulty calibration are editorial steps.
 
-Goal pictures live in `apps/crosswired/scripts/pictures.mjs`. Run `node apps/crosswired/scripts/paint.mjs YYYY-MM-DD` to give abstract goals from an unpublished date onward a picture. It moves each start by the same lights as its goal, so solutions and par stay the same. Pictures start on January 6, 2027. Run it again after regenerating the calendar.
+From January 4, 2027, sets follow an easier ramp, set by `RAMP_FROM` and `rampRules` in `apps/crosswired/scripts/calendar.mjs`:
+
+1. The warm-up has a pattern from `SIMPLE`, a par of two, and no overlap between presses.
+2. Puzzle 2 uses the same pattern on a 5 by 5 board, with at most two lights flipped twice.
+3. Puzzle 3 has a new pattern. Advanced patterns wait for Thursday to Saturday.
+4. The finale is a Split of both patterns. From Sunday to Thursday its par is five and it has an order in which every press helps. Friday and Saturday have larger boards and no such limit.
+
+Pattern families rest for seven days under the ramp, and a warm-up board can return after a year. `npm run crosswired:verify` checks these rules. To rebuild the calendar, generate it to a new file, replace `calendar.json`, and run `paint.mjs`. Days before the ramp come out the same, so published puzzles do not change.
+
+Goal pictures live in `apps/crosswired/scripts/pictures.mjs`. Run `node apps/crosswired/scripts/paint.mjs YYYY-MM-DD` to give abstract goals from an unpublished date onward a picture. It moves each start by the same lights as its goal, so solutions and par stay the same. Pictures start on January 4, 2027. Run it again after regenerating the calendar.
 
 ## CropWeave
 

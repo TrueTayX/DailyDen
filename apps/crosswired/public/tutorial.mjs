@@ -54,7 +54,7 @@ export function setupTutorial(dialog, { onPress, onWin, record, onClose }) {
     record('tour_complete')
     find('step').textContent = ''
     find('title').textContent = presses === LESSON.par ? 'Perfect! You found the shortest way.' : 'You did it!'
-    find('text').textContent = 'Each daily puzzle hides a new pattern. Test it for free, then match the goal in as few presses as you can.'
+    find('text').textContent = 'Each daily puzzle hides a pattern. Test it for free, then match the goal in as few presses as you can.'
     find('reset').hidden = true
     find('skip').hidden = true
     find('done').hidden = false
